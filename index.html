@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Einkauf" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>Einkaufs-Helfer</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.13/dist/browsers/sodium.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div>
+        <h1>Einkaufs-Helfer</h1>
+        <p id="syncStatusText" class="subtitle">Nicht verbunden</p>
+      </div>
+      <button id="btnRefresh" class="icon-btn" title="Aktualisieren" aria-label="Aktualisieren">
+        ↻
+      </button>
+    </header>
+
+    <div id="banner" class="banner hidden" role="alert"></div>
+
+    <main class="content">
+      <!-- TAB 1: LISTE -->
+      <section id="tab-list" class="tab-panel active">
+        <div class="card row-between">
+          <div>
+            <strong id="activeListName">Bring! Liste</strong>
+            <div id="itemCountText" class="muted">0 Artikel</div>
+          </div>
+          <button id="btnSyncBring" class="btn btn-secondary btn-sm">
+            Bring! abrufen
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="section-title">1. Anbieter wählen</div>
+          <div class="provider-grid" id="providerGrid">
+            <button class="provider-card active" data-provider="picnic">
+              <span class="provider-badge">🛒</span>
+              <span>Picnic</span>
+            </button>
+            <button class="provider-card" data-provider="aldi">
+              <span class="provider-badge">🏪</span>
+              <span>ALDI</span>
+            </button>
+            <button class="provider-card" data-provider="flaschenpost">
+              <span class="provider-badge">🍾</span>
+              <span>Flaschenpost</span>
+            </button>
+            <button class="provider-card" data-provider="flink">
+              <span class="provider-badge">⚡</span>
+              <span>Flink</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom: 10px;">
+            <span class="section-title" style="margin:0;">2. Artikel auswählen</span>
+            <button id="btnToggleAll" class="link-btn">Alle an/abwählen</button>
+          </div>
+          <div id="bringItemsList" class="item-list">
+            <div class="empty-state">
+              Noch keine Artikel geladen. Verbinde dich unter „Zugänge“ oder tippe auf „Bring! abrufen“.
+            </div>
+          </div>
+        </div>
+
+        <div class="sticky-cta">
+          <button id="btnPrepareCart" class="btn btn-primary btn-full">
+            Produkte bei Picnic suchen
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: KONTROLLE & BESTELLEN -->
+      <section id="tab-cart" class="tab-panel">
+        <div id="cartResultCard" class="card result-card hidden">
+          <div class="section-title">Warenkorb-Ergebnis</div>
+          <p id="cartResultMsg"></p>
+          <div id="fallbackLinks" class="fallback-links"></div>
+          <a id="btnOpenStore" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-full" style="margin-top:12px;">
+            Jetzt öffnen & bestellen
+          </a>
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom:8px;">
+            <span class="section-title" style="margin:0;">Kontrolle vor dem Warenkorb</span>
+            <span id="previewTotal" class="price-pill"></span>
+          </div>
+          <p id="previewNotes" class="muted" style="margin-bottom:12px;">
+            Wähle im Tab „Liste“ einen Anbieter und tippe auf „Produkte suchen“.
+          </p>
+          <div id="previewItemsList" class="item-list"></div>
+        </div>
+
+        <div class="card">
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkCompleteBring" />
+            <span>Nach dem Hinzufügen in Bring! abhaken</span>
+          </label>
+        </div>
+
+        <div class="sticky-cta">
+          <button id="btnConfirmCart" class="btn btn-primary btn-full" disabled>
+            Bestätigen & in Warenkorb legen
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: ZUGÄNGE & EINRICHTUNG -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card">
+          <div class="section-title">Haushalt & Handy-Verbindung</div>
+          <p class="muted" style="margin-bottom:10px;">
+            Einmalig auf deinem Handy einrichten – danach kannst du den Einrichtungs-Link direkt an deine Frau schicken.
+          </p>
+          <label class="field-label">GitHub Backend-Repo</label>
+          <input id="inpRepo" type="text" class="input" value="twiehler90-sys/einkaufs-helfer-backend" placeholder="owner/repo" />
+          <label class="field-label">GitHub Token (Fine-Grained PAT)</label>
+          <input id="inpToken" type="password" class="input" placeholder="github_pat_..." />
+          <div class="btn-row">
+            <button id="btnSaveConnection" class="btn btn-primary">Verbinden</button>
+            <button id="btnShareLink" class="btn btn-secondary">Link für Frau kopieren</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Einstellungen</div>
+          <label class="field-label">Picnic Land</label>
+          <select id="selCountry" class="input">
+            <option value="DE">Deutschland (DE)</option>
+            <option value="NL">Niederlande (NL)</option>
+            <option value="BE">Belgien (BE)</option>
+          </select>
+          <label class="field-label">Produktauswahl bei mehreren Treffern</label>
+          <select id="selStrategy" class="input">
+            <option value="first">Beliebtestes (erster Treffer)</option>
+            <option value="cheapest">Günstigstes Produkt</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Logindaten (verschlüsselt in GitHub Secrets)</div>
+          <p class="muted" style="margin-bottom:12px;">
+            Passwörter werden direkt auf deinem Handy verschlüsselt und sicher gespeichert.
+          </p>
+
+          <div class="cred-group">
+            <div class="row-between">
+              <strong>Bring!</strong>
+              <span id="badge-bring" class="status-badge">Offen</span>
+            </div>
+            <input id="bringEmail" type="email" class="input" placeholder="Bring! E-Mail" />
+            <input id="bringPass" type="password" class="input" placeholder="Bring! Passwort" />
+            <button class="btn btn-secondary btn-sm" data-save-cred="bring">Bring! speichern</button>
+          </div>
+
+          <div class="cred-group">
+            <div class="row-between">
+              <strong>Picnic</strong>
+              <span id="badge-picnic" class="status-badge">Offen</span>
+            </div>
+            <input id="picnicEmail" type="email" class="input" placeholder="Picnic E-Mail" />
+            <input id="picnicPass" type="password" class="input" placeholder="Picnic Passwort" />
+            <button class="btn btn-secondary btn-sm" data-save-cred="picnic">Picnic speichern</button>
+          </div>
+
+          <div class="cred-group">
+            <div class="row-between">
+              <strong>ALDI</strong>
+              <span id="badge-aldi" class="status-badge">Offen</span>
+            </div>
+            <input id="aldiEmail" type="email" class="input" placeholder="ALDI E-Mail" />
+            <input id="aldiPass" type="password" class="input" placeholder="ALDI Passwort" />
+            <button class="btn btn-secondary btn-sm" data-save-cred="aldi">ALDI speichern</button>
+          </div>
+
+          <div class="cred-group">
+            <div class="row-between">
+              <strong>Flaschenpost</strong>
+              <span id="badge-flaschenpost" class="status-badge">Offen</span>
+            </div>
+            <input id="flaschenpostEmail" type="email" class="input" placeholder="Flaschenpost E-Mail" />
+            <input id="flaschenpostPass" type="password" class="input" placeholder="Flaschenpost Passwort" />
+            <button class="btn btn-secondary btn-sm" data-save-cred="flaschenpost">Flaschenpost speichern</button>
+          </div>
+
+          <div class="cred-group">
+            <div class="row-between">
+              <strong>Flink</strong>
+              <span id="badge-flink" class="status-badge">Offen</span>
+            </div>
+            <input id="flinkEmail" type="email" class="input" placeholder="Flink E-Mail" />
+            <input id="flinkPass" type="password" class="input" placeholder="Flink Passwort" />
+            <button class="btn btn-secondary btn-sm" data-save-cred="flink">Flink speichern</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="tab-list">
+        <span>📝</span>
+        <span>Liste</span>
+      </button>
+      <button class="nav-btn" data-tab="tab-cart">
+        <span>🛒</span>
+        <span>Kontrolle</span>
+      </button>
+      <button class="nav-btn" data-tab="tab-settings">
+        <span>🔐</span>
+        <span>Zugänge</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
