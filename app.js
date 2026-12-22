@@ -77,7 +77,7 @@ function showError(err) {
   } else if (err.status === 401) {
     showBanner("Euer Familien-Schlüssel stimmt nicht oder ist abgelaufen. Bitte trage ihn neu ein.", { type: "error", details, action: ACTION_SETUP });
   } else if (err.status === 403) {
-    showBanner("Das hat nicht geklappt. Entweder darf euer Familien-Schlüssel das nicht, oder es waren zu viele Anfragen. Versuche es in ein paar Minuten nochmal.", { type: "error", details });
+    showBanner("Das hat nicht geklappt. Prüfe bei GitHub, ob euer Schlüssel bei Actions, Contents und Secrets „Read and write“ hat.", { type: "error", details });
   } else if (err.status === 404) {
     showBanner("Euer Familien-Speicher wurde nicht gefunden. Prüfe bitte Schlüssel und Speicher-Name.", { type: "error", details, action: ACTION_SETUP });
   } else if (err.status) {
@@ -161,16 +161,18 @@ function formatTime(iso) {
   return `${date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}, ${time}`;
 }
 
+/** options.auth = { repo, token } prüft einen Zugang, ohne ihn vorher zu speichern. */
 async function ghFetch(path, options = {}) {
-  const { repo, token } = getConfig();
+  const { auth, ...fetchOptions } = options;
+  const { repo, token } = auth || getConfig();
   if (!token) throw Object.assign(new Error("Noch nicht verbunden."), { code: "no-token" });
   const res = await fetch(`https://api.github.com/repos/${repo}${path}`, {
-    ...options,
+    ...fetchOptions,
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      ...(options.headers || {})
+      ...(fetchOptions.headers || {})
     }
   });
   if (!res.ok) {
@@ -313,7 +315,17 @@ function renderTwoFactor() {
 }
 
 function renderConnection() {
-  const { token } = getConfig();
+  const { token, repo } = getConfig();
+  const [owner, repoName] = repo.split("/");
+  $("setupCard").classList.toggle("hidden", Boolean(token));
+  document.querySelectorAll("[data-needs-token]").forEach((el) => el.classList.toggle("hidden", !token));
+  document.querySelectorAll("[data-repo-owner]").forEach((el) => { el.textContent = owner; });
+  document.querySelectorAll("[data-repo-name]").forEach((el) => { el.textContent = repoName; });
+  $("lnkCreateToken").href = tokenPageUrl(owner);
+  $("lnkRenewToken").href = tokenPageUrl(owner);
+  $("installCard").classList.toggle("hidden", isInstalled());
+  $("setupInstallFirst").classList.toggle("hidden", isInstalled() || PLATFORM !== "ios");
+  $("iosCarryOver").classList.toggle("hidden", !token);
   const connected = Boolean(token) && loadPhase === "ok";
   const badge = $("badge-connection");
   badge.textContent = connected ? "✓ Verbunden" : token && loadPhase === "loading" ? "Prüfe …" : "Noch offen";
@@ -321,6 +333,179 @@ function renderConnection() {
   $("connectionText").textContent = connected
     ? "Alles bereit. Eure Liste lädt von allein."
     : "Trage einmal euren Familien-Schlüssel ein. Dann lädt die Liste von allein.";
+}
+
+const PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  ? "ios"
+  : /android/i.test(navigator.userAgent) ? "android" : "other";
+
+/** Läuft die Seite schon als App vom Startbildschirm? */
+function isInstalled() {
+  return navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+}
+
+/** GitHub-Seite mit vorausgefülltem Namen, Ablauf und Rechten. Nur das Repo wählt man selbst. */
+function tokenPageUrl(owner) {
+  return `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
+    name: "Einkaufs-Helfer",
+    description: "Zugang für die Familien-Einkaufs-App",
+    target_name: owner,
+    expires_in: "366",
+    actions: "write",
+    contents: "write",
+    secrets: "write"
+  })}`;
+}
+
+function decodeSetup(raw) {
+  const { repo, token } = JSON.parse(atob(decodeURIComponent(raw)));
+  return { repo: String(repo || getConfig().repo).trim(), token: String(token || "").trim() };
+}
+
+/** Nimmt einen Schlüssel oder einen Einladungs-Link (auch mitten in einer Nachricht) an. */
+function parseAccess(input) {
+  const link = input.match(/#setup=([^\s#]+)/);
+  if (link) {
+    try {
+      return decodeSetup(link[1]);
+    } catch {
+      throw new Error("Der Einladungs-Link ist nicht vollständig. Kopiere ihn bitte nochmal ganz.");
+    }
+  }
+  const token = input.replace(/\s/g, "");
+  if (!token) throw new Error("Füge zuerst den Schlüssel oder den Einladungs-Link ein.");
+  if (!/^(github_pat_|gh[a-z]_)/.test(token)) {
+    throw new Error("Das ist kein GitHub-Schlüssel. Er beginnt immer mit „github_pat_“.");
+  }
+  return { repo: getConfig().repo, token };
+}
+
+/** Prüft einen Zugang gegen GitHub. Wirft eine verständliche Meldung, wenn etwas fehlt. */
+async function checkAccess(auth) {
+  const checks = {
+    Contents: "/contents/data/state.json?ref=main",
+    Actions: "/actions/workflows?per_page=1",
+    Secrets: "/actions/secrets/public-key"
+  };
+  const names = Object.keys(checks);
+  const results = await Promise.all(names.map((name) =>
+    ghFetch(checks[name], { auth, cache: "no-store" }).then(() => null, (err) => err)
+  ));
+  const errors = results.filter(Boolean);
+  if (!errors.length) return;
+  if (errors.some((e) => e.status === 401)) {
+    throw new Error("GitHub kennt diesen Schlüssel nicht. Kopiere ihn nochmal ganz oder erstelle einen neuen.");
+  }
+  if (errors.some((e) => !e.status || e.status >= 500)) {
+    throw new Error("GitHub ist gerade nicht erreichbar. Prüfe dein Internet und versuche es nochmal.");
+  }
+  if (errors.length === names.length) {
+    throw new Error(`Der Schlüssel darf euren Speicher nicht öffnen. Prüfe Schritt 2: Ist „${auth.repo.split("/")[1]}“ ausgewählt?`);
+  }
+  throw Object.assign(new Error("Fast geschafft! Ergänze bei GitHub das fehlende Recht und tippe nochmal auf Prüfen."), {
+    checks: names.map((name, i) => ({ name, ok: !results[i] }))
+  });
+}
+
+/** Gemeinsamer Weg für Einrichtung und Schlüsselwechsel. Speichert erst nach bestandener Prüfung. */
+async function connectPhone(input, showProblem) {
+  let auth;
+  try {
+    auth = parseAccess(input);
+  } catch (err) {
+    showProblem(err);
+    return;
+  }
+  if (busy) return;
+  let problem = null;
+  await runBusy("save", "Schlüssel wird geprüft …", async () => {
+    try {
+      await checkAccess(auth);
+    } catch (err) {
+      problem = err;
+      return;
+    }
+    localStorage.setItem(STORAGE_REPO, auth.repo);
+    localStorage.setItem(STORAGE_TOKEN, auth.token);
+    $("inpRepo").value = auth.repo;
+    $("inpToken").value = auth.token;
+    $("inpSetup").value = "";
+    $("setupResult").classList.add("hidden");
+    $("connectionDetails").open = false;
+    if (!(await loadState())) return;
+    if (state.credentials_configured?.bring) {
+      showToast("Verbunden! Eure Liste ist da.");
+    } else {
+      showToast("Verbunden! Trage jetzt noch den Bring!-Login ein.");
+      $("badge-bring").closest("details").open = true;
+    }
+  });
+  if (problem) showProblem(problem);
+}
+
+function showSetupProblem(err) {
+  const el = $("setupResult");
+  el.innerHTML = `<strong>${escapeHtml(err.message)}</strong>${(err.checks || []).map((c) => `
+    <span class="${c.ok ? "check-ok" : "check-bad"}">${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : ": auf „Read and write“ stellen"}</span>`).join("")}`;
+  el.classList.remove("hidden");
+  el.scrollIntoView({ block: "center" });
+}
+
+function inviteLink() {
+  const { repo, token } = getConfig();
+  return `${location.origin}${location.pathname}#setup=${encodeURIComponent(btoa(JSON.stringify({ repo, token })))}`;
+}
+
+async function copyInvite(successText) {
+  try {
+    await navigator.clipboard.writeText(inviteLink());
+    showToast(successText);
+  } catch {
+    showBanner("Der Link konnte nicht kopiert werden. Bitte tippe nochmal auf den Knopf.", { type: "error" });
+  }
+}
+
+/** Öffnet das Teilen-Menü des Handys; ohne Teilen-Menü wird der Link kopiert. */
+async function shareInvite() {
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: "Unser Einkauf",
+        text: "Unsere Einkaufs-App: Link antippen, fertig. Bitte nicht weiterleiten.",
+        url: inviteLink()
+      });
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return; // selbst abgebrochen
+    }
+  }
+  await copyInvite("Link kopiert! Jetzt direkt an deine Familie schicken.");
+}
+
+let installPrompt = null;
+
+function initInstallHelp() {
+  document.querySelectorAll("[data-platform]").forEach((el) => {
+    el.classList.toggle("hidden", PLATFORM !== "other" && el.dataset.platform !== PLATFORM);
+  });
+  // Android/Chrome: echter Installieren-Knopf, sobald der Browser ihn anbietet
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    $("btnInstall").classList.remove("hidden");
+  });
+  window.addEventListener("appinstalled", () => {
+    $("installCard").classList.add("hidden");
+    showToast("Fertig! „Einkauf“ liegt jetzt auf deinem Startbildschirm.");
+  });
+  $("btnInstall").addEventListener("click", async () => {
+    if (!installPrompt) return;
+    const prompt = installPrompt;
+    installPrompt = null; // darf nur einmal benutzt werden
+    $("btnInstall").classList.add("hidden");
+    await prompt.prompt();
+  });
 }
 
 /** Zähler im Such-Button und „Alle an/abwählen“ */
@@ -332,12 +517,28 @@ function renderListActions() {
   $("autonomousHint").textContent = count ? `1 Klick · ${count} Artikel` : "1 Klick";
   $("listActions").classList.toggle("hidden", !items.length);
   $("markDoneRow").classList.toggle("hidden", !items.length);
+  $("dotLegend").classList.toggle("hidden", !items.length);
   const toggle = $("btnToggleAll");
   toggle.classList.toggle("hidden", !items.length);
   toggle.textContent = count === items.length ? "Alle abwählen" : "Alle auswählen";
 }
 
 const SKELETON = `<div class="skeleton"><span></span><span></span></div>`.repeat(4);
+
+const nameKey = (name) => String(name || "").trim().toLowerCase();
+
+/**
+ * Ergebnis der letzten Produktsuche je Artikel: "found" oder "missing".
+ * Link-Listen (ALDI, Flaschenpost, Flink) suchen nicht wirklich, daher dort kein Punkt.
+ */
+function lastSearchResults() {
+  const results = new Map();
+  (state.cart_preview?.items || []).forEach((e) => {
+    if (e.status === "not_found") results.set(nameKey(e.bring_name), "missing");
+    else if (e.product_id) results.set(nameKey(e.bring_name), "found");
+  });
+  return results;
+}
 
 function renderBringItems() {
   renderListActions();
@@ -371,13 +572,19 @@ function renderBringItems() {
   }
 
   container.innerHTML = "";
+  const lastSearch = lastSearchResults();
   items.forEach((item) => {
+    const last = lastSearch.get(nameKey(item.name));
     const row = document.createElement("div");
     row.innerHTML = `
       <label class="item-main">
         <input type="checkbox" class="check" ${item.selected !== false ? "checked" : ""} />
         <span class="item-info">
           <span class="item-name">${escapeHtml(item.name)}</span>
+          <span class="dots">
+            <i class="dot dot-selected" role="img" aria-label="ausgewählt"></i>
+            ${last ? `<i class="dot dot-${last}" role="img" aria-label="${last === "found" ? "zuletzt gefunden" : "zuletzt nicht gefunden"}"></i>` : ""}
+          </span>
           ${item.specification ? `<br /><span class="item-sub">${escapeHtml(item.specification)}</span>` : ""}
         </span>
       </label>
@@ -729,10 +936,10 @@ function escapeHtml(str) {
 function initSetupFromUrlHash() {
   if (!location.hash.startsWith("#setup=")) return;
   try {
-    const raw = location.hash.slice(7);
-    const parsed = JSON.parse(atob(decodeURIComponent(raw)));
-    if (parsed.repo) localStorage.setItem(STORAGE_REPO, parsed.repo);
-    if (parsed.token) localStorage.setItem(STORAGE_TOKEN, parsed.token);
+    const { repo, token } = decodeSetup(location.hash.slice(7));
+    if (!token) return;
+    localStorage.setItem(STORAGE_REPO, repo);
+    localStorage.setItem(STORAGE_TOKEN, token);
     history.replaceState(null, "", location.pathname);
     showToast("Willkommen! Dieses Handy ist jetzt eingerichtet.");
   } catch {
@@ -748,7 +955,7 @@ document.addEventListener("DOMContentLoaded", () => {
     day: "numeric",
     month: "long"
   });
-  $("connectionDetails").open = !cfg.token;
+  initInstallHelp();
   document.getElementById("inpRepo").value = cfg.repo;
   document.getElementById("inpToken").value = cfg.token;
   document.getElementById("selCountry").value = cfg.country;
@@ -843,34 +1050,32 @@ document.addEventListener("DOMContentLoaded", () => {
     })
   );
 
-  document.getElementById("btnSaveConnection").addEventListener("click", async () => {
-    localStorage.setItem(STORAGE_REPO, document.getElementById("inpRepo").value.trim());
-    localStorage.setItem(STORAGE_TOKEN, document.getElementById("inpToken").value.trim());
-    if (!getConfig().token) {
-      showBanner("Bitte trage zuerst euren Familien-Schlüssel ein.", { type: "error" });
-      renderAll();
-      return;
-    }
-    if (await loadState()) {
-      $("connectionDetails").open = false;
-      showToast("Verbunden! Eure Liste ist da.");
-    }
+  document.getElementById("btnSetup").addEventListener("click", () =>
+    connectPhone($("inpSetup").value, showSetupProblem)
+  );
+  document.getElementById("btnSaveConnection").addEventListener("click", () => {
+    const link = $("inpToken").value;
+    const repo = $("inpRepo").value.trim();
+    // Eigenen Speicher-Namen mitgeben, außer es wurde ein Einladungs-Link eingefügt
+    const input = link.includes("#setup=") || repo === getConfig().repo
+      ? link
+      : `#setup=${encodeURIComponent(btoa(JSON.stringify({ repo, token: link.trim() })))}`;
+    connectPhone(input, (err) => showBanner(
+      err.checks ? `Diesem Schlüssel fehlt: ${err.checks.filter((c) => !c.ok).map((c) => c.name).join(", ")}.` : err.message,
+      { type: "error" }
+    ));
   });
 
-  document.getElementById("btnShareLink").addEventListener("click", async () => {
-    const { repo, token } = getConfig();
-    if (!token) {
-      showBanner("Verbinde zuerst dieses Handy. Danach kannst du deine Familie einladen.", { type: "error" });
-      return;
-    }
-    const payload = encodeURIComponent(btoa(JSON.stringify({ repo, token })));
-    const url = `${location.origin}${location.pathname}#setup=${payload}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast("Link kopiert! Jetzt direkt an deine Familie schicken.");
-    } catch {
-      showBanner("Der Link konnte nicht kopiert werden. Bitte tippe nochmal auf den Knopf.", { type: "error" });
-    }
+  $("shareLabel").textContent = navigator.share ? "Einladung senden" : "Einladungs-Link kopieren";
+  document.getElementById("btnShareLink").addEventListener("click", shareInvite);
+  document.getElementById("btnCopyForInstall").addEventListener("click", () =>
+    copyInvite("Link kopiert! Jetzt die App installieren und dort einfügen.")
+  );
+  document.querySelectorAll("[data-scroll-to]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $(btn.dataset.scrollTo).scrollIntoView({ behavior: "smooth", block: "start" });
+      if (btn.dataset.scrollTo === "setupPaste") $("inpSetup").focus({ preventScroll: true });
+    });
   });
 
   document.getElementById("selCountry").addEventListener("change", (e) => {

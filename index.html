@@ -34,6 +34,10 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5.5 10.5h13V20h-13zM8 10.5V7.5a4 4 0 0 1 8 0v3" /></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7L12 17" /></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M8 10.5H5.5V21h13V10.5H16" /></symbol>
+    <symbol id="i-plus-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3" /></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M12 7v7M9 11.5l3 3 3-3" /></symbol>
     <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-8.5 8.5" /></symbol>
   </svg>
 
@@ -120,6 +124,11 @@
           <div class="row-between">
             <h3 class="section-title">Was kommt mit?</h3>
             <button id="btnToggleAll" class="link-btn hidden">Alle abwählen</button>
+          </div>
+          <div id="dotLegend" class="legend hidden">
+            <span><i class="dot dot-selected"></i>ausgewählt</span>
+            <span><i class="dot dot-found"></i>zuletzt gefunden</span>
+            <span><i class="dot dot-missing"></i>nicht gefunden</span>
           </div>
           <div id="bringItemsList" class="card item-list"></div>
         </div>
@@ -210,40 +219,141 @@
           </div>
         </div>
 
-        <div class="card">
+        <div id="setupCard" class="card setup hidden">
+          <h2>In 2 Minuten startklar</h2>
+          <p class="muted">Das macht nur eine Person von euch, und nur einmal.</p>
+
+          <div id="setupInstallFirst" class="callout hidden">
+            <svg class="icon" aria-hidden="true"><use href="#i-install" /></svg>
+            <div>
+              <strong>iPhone: erst installieren</strong>
+              <span>Richte danach alles in der installierten App ein. Sonst musst du es doppelt machen.</span>
+              <button class="link-btn" data-scroll-to="installCard">Zeig mir, wie</button>
+            </div>
+          </div>
+
+          <div class="callout">
+            <svg class="icon" aria-hidden="true"><use href="#i-link" /></svg>
+            <div>
+              <strong>Einladungs-Link bekommen?</strong>
+              <span>Dann überspringe die Schritte 1 bis 4.</span>
+              <button class="link-btn" data-scroll-to="setupPaste">Gleich zum Einfügen</button>
+            </div>
+          </div>
+
+          <ol class="steps">
+            <li>
+              <h3>GitHub öffnen</h3>
+              <p>Melde dich dort als <strong data-repo-owner></strong> an. Name, Ablaufdatum und Rechte sind schon ausgefüllt.</p>
+              <a id="lnkCreateToken" class="btn btn-primary btn-full" href="#" target="_blank" rel="noopener">GitHub öffnen <svg class="icon" aria-hidden="true"><use href="#i-out" /></svg></a>
+            </li>
+            <li>
+              <h3>Speicher auswählen</h3>
+              <p>Suche den Abschnitt <strong lang="en">Repository access</strong>:</p>
+              <div class="mock" lang="en">
+                <div class="mock-row"><span class="mock-radio"></span>All repositories</div>
+                <div class="mock-row on"><span class="mock-radio"></span>Only select repositories</div>
+                <div class="mock-row on sub"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><span data-repo-name></span></div>
+              </div>
+            </li>
+            <li>
+              <h3>Rechte prüfen</h3>
+              <p>Bei <strong lang="en">Permissions</strong> müssen diese drei stehen:</p>
+              <div class="mock" lang="en">
+                <div class="mock-row on"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Actions<em>Read and write</em></div>
+                <div class="mock-row on"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Contents<em>Read and write</em></div>
+                <div class="mock-row on"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Secrets<em>Read and write</em></div>
+              </div>
+              <p class="field-hint">„Metadata“ steht von allein dabei. Das ist richtig so.</p>
+            </li>
+            <li>
+              <h3>Schlüssel kopieren</h3>
+              <p>Tippe ganz unten auf <strong lang="en">Generate token</strong>. Kopiere dann den langen Text:</p>
+              <div class="mock"><div class="mock-row on"><code>github_pat_11AB…</code></div></div>
+              <p class="field-hint">GitHub zeigt ihn nur einmal. Lass die Seite offen, bis Schritt 5 geklappt hat.</p>
+            </li>
+            <li id="setupPaste">
+              <h3>Hier einfügen</h3>
+              <label class="field-label" for="inpSetup">Schlüssel oder Einladungs-Link</label>
+              <input id="inpSetup" type="password" class="input" autocomplete="off" placeholder="Lange tippen, dann „Einfügen“" />
+              <div id="setupResult" class="setup-result hidden" role="status"></div>
+              <button id="btnSetup" class="btn btn-primary btn-full btn-lg">Prüfen und verbinden</button>
+              <p class="field-hint">Der Schlüssel bleibt nur auf diesem Handy.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card" data-needs-token>
           <div class="row-between">
             <h2>Dieses Handy</h2>
             <span id="badge-connection" class="badge badge-open">Noch offen</span>
           </div>
           <p id="connectionText" class="muted">Trage einmal euren Familien-Schlüssel ein. Dann lädt die Liste von allein.</p>
-          <details id="connectionDetails" class="plain-details" open>
+          <details id="connectionDetails" class="plain-details">
             <summary>Familien-Schlüssel <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg></summary>
             <label class="field-label" for="inpToken">Schlüssel</label>
             <input id="inpToken" type="password" class="input" autocomplete="off" placeholder="github_pat_…" />
-            <p class="field-hint">Das ist euer GitHub-Token. Er wird nur auf diesem Handy gespeichert.</p>
+            <p class="field-hint">Das ist euer GitHub-Token. Er wird nur auf diesem Handy gespeichert. <a id="lnkRenewToken" href="#" target="_blank" rel="noopener">Neuen erstellen</a></p>
             <label class="field-label" for="inpRepo">Familien-Speicher</label>
             <input id="inpRepo" type="text" class="input" autocapitalize="none" autocorrect="off" spellcheck="false" value="twiehler90-sys/einkaufs-helfer-backend" placeholder="name/speicher" />
             <p class="field-hint">Schon richtig ausgefüllt. Nur ändern, wenn ihr umzieht.</p>
-            <button id="btnSaveConnection" class="btn btn-primary btn-full">Handy verbinden</button>
+            <button id="btnSaveConnection" class="btn btn-primary btn-full">Prüfen und speichern</button>
           </details>
         </div>
 
-        <div class="card card-family">
+        <div id="installCard" class="card install">
+          <div class="invite">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-install" /></svg></span>
+            <div>
+              <h2>Als App installieren</h2>
+              <p class="muted">Dann liegt „Einkauf“ auf deinem Startbildschirm.</p>
+            </div>
+          </div>
+          <button id="btnInstall" class="btn btn-primary btn-full hidden">App installieren</button>
+
+          <div data-platform="ios">
+            <h3 class="platform-title">iPhone (Safari)</h3>
+            <ol class="mini-steps">
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-share" /></svg></span><span>Tippe auf <strong>Teilen</strong>. Nicht zu sehen? Dann erst auf <strong>•••</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-plus-box" /></svg></span><span>Wähle <strong>Zum Home-Bildschirm</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span><span>Tippe auf <strong>Hinzufügen</strong> und öffne die neue App</span></li>
+            </ol>
+            <div id="iosCarryOver" class="callout hidden">
+              <svg class="icon" aria-hidden="true"><use href="#i-link" /></svg>
+              <div>
+                <strong>Vorher Link kopieren</strong>
+                <span>Die neue App fragt einmal danach. Füge ihn dort bei „Hier einfügen“ ein.</span>
+                <button id="btnCopyForInstall" class="link-btn">Link kopieren</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-platform="android">
+            <h3 class="platform-title">Android (Chrome)</h3>
+            <ol class="mini-steps">
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-dots" /></svg></span><span>Tippe oben rechts auf die <strong>drei Punkte</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-install" /></svg></span><span>Wähle <strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span><span>Tippe auf <strong>Installieren</strong></span></li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="card card-family" data-needs-token>
           <div class="invite">
             <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-family" /></svg></span>
             <div>
               <h2>Familie einladen</h2>
-              <p class="muted">Link öffnen, fertig: Das zweite Handy ist verbunden.</p>
+              <p class="muted">Schicke den Link an das zweite Handy. Antippen, fertig.</p>
             </div>
           </div>
           <button id="btnShareLink" class="btn btn-plum btn-full">
             <svg class="icon" aria-hidden="true"><use href="#i-link" /></svg>
-            Einladungs-Link kopieren
+            <span id="shareLabel">Einladungs-Link kopieren</span>
           </button>
           <p class="field-hint">Der Link enthält euren Schlüssel. Schicke ihn nur direkt an deine Familie, nie in Gruppen.</p>
         </div>
 
-        <div class="group">
+        <div class="group" data-needs-token>
           <h3 class="section-title">Logins</h3>
           <div class="card login-list">
           <details class="login">
@@ -325,7 +435,7 @@
           <p class="field-hint lock-hint"><svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg>Passwörter werden schon auf deinem Handy verschlüsselt.</p>
         </div>
 
-        <div class="group">
+        <div class="group" data-needs-token>
           <h3 class="section-title">Vorlieben</h3>
           <div class="card">
             <label class="field-label" for="selStrategy">Bei mehreren Treffern</label>

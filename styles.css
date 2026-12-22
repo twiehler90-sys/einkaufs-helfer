@@ -645,6 +645,56 @@ h2 {
   hyphens: auto;
 }
 
+.dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.dot-selected {
+  background: var(--plum);
+}
+
+.dot-found {
+  background: #3f9a7f;
+}
+
+.dot-missing {
+  background: var(--clay);
+}
+
+.item-row.off .dot-selected {
+  display: none;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend + .item-list {
+  margin-top: 10px;
+}
+
 .item-sub {
   font-size: 0.85rem;
   color: var(--muted);
@@ -1004,6 +1054,227 @@ h2 {
 }
 
 /* ---------- Familie & Logins ---------- */
+
+.setup > .muted {
+  margin-top: 4px;
+}
+
+.setup a:not(.btn),
+.field-hint a {
+  color: var(--plum);
+  font-weight: 600;
+}
+
+.callout {
+  display: flex;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--plum-soft);
+  color: var(--plum);
+  font-size: 0.92rem;
+}
+
+.callout strong,
+.callout span {
+  display: block;
+}
+
+.callout .link-btn {
+  padding: 10px 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.steps,
+.mini-steps {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps {
+  counter-reset: step;
+}
+
+.steps > li {
+  position: relative;
+  counter-increment: step;
+  padding: 0 0 26px 46px;
+  scroll-margin-top: 110px;
+}
+
+.steps > li:last-child {
+  padding-bottom: 0;
+}
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -3px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--plum);
+  color: #fff;
+  font-weight: 700;
+}
+
+.steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 35px;
+  bottom: 8px;
+  width: 2px;
+  background: #ddd3e3;
+}
+
+.steps h3 {
+  font-size: 1.06rem;
+  margin-bottom: 4px;
+}
+
+.steps .btn {
+  margin-top: 12px;
+}
+
+/* Nachgebauter Ausschnitt der GitHub-Seite */
+.mock {
+  margin-top: 10px;
+  border: 1px solid #d9d3cc;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.mock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.mock-row + .mock-row {
+  border-top: 1px solid var(--border);
+}
+
+.mock-row.on {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mock-row.sub {
+  padding-left: 38px;
+  border-top: none;
+  padding-top: 0;
+}
+
+.mock-row .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--green);
+  stroke-width: 3;
+}
+
+.mock-row em {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 0.8rem;
+  font-style: normal;
+}
+
+.mock-radio {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid #b9b1a9;
+}
+
+.mock-row.on .mock-radio {
+  border: 5px solid var(--green);
+}
+
+.setup-result {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--clay-soft);
+  color: var(--clay-text);
+  font-size: 0.92rem;
+}
+
+.setup-result strong,
+.setup-result span {
+  display: block;
+}
+
+.setup-result span {
+  margin-top: 6px;
+}
+
+.check-ok {
+  color: var(--green);
+}
+
+.check-bad {
+  font-weight: 600;
+}
+
+.install {
+  scroll-margin-top: 110px;
+}
+
+.card.hidden + .card.install {
+  margin-top: 14px;
+}
+
+.platform-title {
+  font-size: 0.98rem;
+}
+
+.install [data-platform] + [data-platform] {
+  margin-top: 18px;
+}
+
+.install .btn {
+  margin-bottom: 16px;
+}
+
+.mini-steps {
+  margin-top: 8px;
+}
+
+.mini-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 0.94rem;
+}
+
+.mini-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--plum);
+}
 
 .two-factor {
   background: var(--clay-soft);
