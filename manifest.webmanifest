@@ -4,8 +4,8 @@
   "description": "Gemeinsame Bring!-Einkaufsliste & Warenkorb-Helfer für Picnic, ALDI, Flaschenpost und Flink",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#0f766e",
+  "background_color": "#FAF9F7",
+  "theme_color": "#FAF9F7",
   "orientation": "portrait",
   "icons": [
     {
