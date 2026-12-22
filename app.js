@@ -2,6 +2,8 @@ const STORAGE_REPO = "eh_repo";
 const STORAGE_TOKEN = "eh_token";
 const STORAGE_COUNTRY = "eh_country";
 const STORAGE_STRATEGY = "eh_strategy";
+const STORAGE_MARK_DONE = "eh_mark_done";
+const STORAGE_PICNIC_SAVED = "eh_picnic_saved";
 
 const PROVIDER_NAMES = {
   picnic: "Picnic",
@@ -23,7 +25,8 @@ function getConfig() {
     repo: (localStorage.getItem(STORAGE_REPO) || "twiehler90-sys/einkaufs-helfer-backend").trim(),
     token: (localStorage.getItem(STORAGE_TOKEN) || "").trim(),
     country: localStorage.getItem(STORAGE_COUNTRY) || "DE",
-    strategy: localStorage.getItem(STORAGE_STRATEGY) || "first"
+    strategy: localStorage.getItem(STORAGE_STRATEGY) || "first",
+    markDone: localStorage.getItem(STORAGE_MARK_DONE) === "true"
   };
 }
 
@@ -64,7 +67,7 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 4000);
 }
 
-const ACTION_SETUP = { label: "Zu Familie & Logins", run: () => switchTab("tab-settings") };
+const ACTION_SETUP = { label: "Zu Familie & Logins", run: () => { hideBanner(); switchTab("tab-settings"); } };
 
 /** Übersetzt technische Fehler in Alltagssprache. Das Original bleibt unter „Details“. */
 function showError(err) {
@@ -86,18 +89,23 @@ function showError(err) {
   }
 }
 
-/** kind: "sync" | "prepare" | "fill" | "save" */
+const BUSY_HINTS = {
+  save: "Nur einen Moment.",
+  auto: "Liste holen, suchen, Warenkorb füllen. Dauert meist etwa eine Minute."
+};
+
+/** kind: "sync" | "prepare" | "fill" | "auto" | "code" | "save" */
 function startBusy(kind, title) {
   busy = { kind, title };
   hideBanner();
   $("busyTitle").textContent = title;
-  $("busyHint").textContent = kind === "save" ? "Nur einen Moment." : "Dauert meist 15–30 Sekunden.";
+  $("busyHint").textContent = BUSY_HINTS[kind] || "Dauert meist 15–30 Sekunden.";
   $("busyCard").classList.remove("hidden");
   document.body.classList.add("is-busy");
   clearTimeout(slowTimer);
   slowTimer = setTimeout(() => {
     $("busyHint").textContent = "Dauert heute etwas länger. Du musst nichts tun.";
-  }, 40000);
+  }, kind === "auto" ? 90000 : 40000);
   window.scrollTo({ top: 0 });
   renderAll();
 }
@@ -124,12 +132,17 @@ async function runBusy(kind, title, fn) {
   if (failure) showError(failure);
 }
 
+/** Wartet Picnic auf einen Sicherheits-Code? */
+function needsPicnicCode() {
+  return ["code_required", "code_sent"].includes(state.picnic_auth?.status);
+}
+
 function renderStatusChip() {
   let chip = ["ok", "Synchronisiert"];
   if (busy) chip = ["busy", "Läuft gerade"];
   else if (!getConfig().token) chip = ["action", "Noch einrichten"];
   else if (loadPhase === "loading" || loadPhase === "none") chip = ["busy", "Lädt"];
-  else if (loadPhase === "failed" || state.sync_error) chip = ["action", "Aktion nötig"];
+  else if (loadPhase === "failed" || state.sync_error || needsPicnicCode()) chip = ["action", "Aktion nötig"];
   else if (!state.last_sync) chip = ["action", "Liste noch holen"];
   $("statusChip").dataset.state = chip[0];
   $("statusChipText").textContent = chip[1];
@@ -191,6 +204,8 @@ async function loadState() {
     hideBanner();
     renderAll();
     showSyncError();
+    showPicnicCodeHint();
+    await storePicnicToken();
     return true;
   } catch (err) {
     loadPhase = "failed";
@@ -209,33 +224,51 @@ function showSyncError() {
   });
 }
 
-/** Startet eine Aktion und wartet auf das Ende. Gibt "success", "failed" oder "slow" zurück. */
-async function triggerWorkflowAndWait(workflowFile, inputs = {}) {
-  const dispatchTime = Date.now() - 5000;
+function showPicnicCodeHint() {
+  if (!needsPicnicCode() || state.sync_error || (state.selected_provider || "picnic") !== "picnic") return;
+  if ($("tab-settings").classList.contains("active")) return; // dort steht die Karte schon
+  showBanner("Picnic möchte einen Sicherheits-Code von dir.", {
+    type: "error",
+    action: { label: "Code eingeben", run: ACTION_SETUP.run }
+  });
+}
+
+/**
+ * Startet eine Aktion und wartet auf das Ende.
+ * Gibt "success", "failed" oder "slow" zurück.
+ */
+async function triggerWorkflowAndWait(workflowFile, inputs = {}, maxPolls = 36) {
+  const runsPath = `/actions/workflows/${workflowFile}/runs?event=workflow_dispatch&per_page=5`;
+  // Neuen Lauf an der Nummer erkennen, nicht an der Uhrzeit: Handy-Uhren gehen oft falsch
+  const before = await ghFetch(runsPath, { cache: "no-store" });
+  const lastId = Math.max(0, ...(before.workflow_runs || []).map((r) => r.id));
   await ghFetch(`/actions/workflows/${workflowFile}/dispatches`, {
     method: "POST",
     body: JSON.stringify({ ref: "main", inputs })
   });
 
-  // Poll workflow run completion
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < maxPolls; i++) {
     await new Promise((r) => setTimeout(r, 3000));
-    const runs = await ghFetch(`/actions/workflows/${workflowFile}/runs?per_page=5`);
-    const latest = (runs.workflow_runs || []).find(
-      (r) => new Date(r.created_at).getTime() >= dispatchTime
-    );
-    if (!latest) continue;
-    if (latest.status === "completed") {
-      const loaded = await loadState();
-      if (latest.conclusion === "success") return loaded ? "success" : "failed";
-      showBanner("Das hat leider nicht geklappt. Bitte versuche es nochmal.", {
-        type: "error",
-        details: `${workflowFile}: ${latest.conclusion}`
-      });
-      return "failed";
+    let runs;
+    try {
+      runs = await ghFetch(runsPath, { cache: "no-store" });
+    } catch (err) {
+      // Funkloch oder Bildschirm aus: Die Aktion läuft weiter, also weiter warten
+      if (err instanceof TypeError || err.status >= 500) continue;
+      throw err;
     }
+    // Der älteste neue Lauf ist unserer
+    const own = (runs.workflow_runs || []).filter((r) => r.id > lastId).pop();
+    if (!own || own.status !== "completed") continue;
+    const loaded = await loadState();
+    if (own.conclusion === "success") return loaded ? "success" : "failed";
+    showBanner("Das hat leider nicht geklappt. Bitte versuche es nochmal.", {
+      type: "error",
+      details: `${workflowFile}: ${own.conclusion}`
+    });
+    return "failed";
   }
-  showBanner("Dauert heute etwas länger. Tippe in einer Minute oben rechts auf Neu laden.");
+  showBanner("Dauert heute etwas länger. Bitte nicht nochmal starten, sondern in einer Minute oben rechts auf Neu laden tippen.");
   return "slow";
 }
 
@@ -262,6 +295,21 @@ function renderAll() {
   renderCartPreview();
   renderCartResult();
   renderCredBadges();
+  renderTwoFactor();
+}
+
+function renderTwoFactor() {
+  const auth = state.picnic_auth || {};
+  const sent = auth.status === "code_sent";
+  $("twoFactorCard").classList.toggle("hidden", !needsPicnicCode());
+  $("twoFactorRequest").classList.toggle("hidden", sent);
+  $("twoFactorVerify").classList.toggle("hidden", !sent);
+  $("twoFactorText").textContent = sent || auth.error
+    ? auth.message || ""
+    : "Picnic möchte kurz prüfen, dass du es bist. Danach merkt sich die App die Anmeldung.";
+  $("twoFactorText").className = auth.error ? "problem-text" : "muted";
+  $("btnVerifyTwoFactor").disabled = Boolean(busy);
+  document.querySelectorAll("[data-2fa-channel]").forEach((btn) => { btn.disabled = Boolean(busy); });
 }
 
 function renderConnection() {
@@ -279,13 +327,11 @@ function renderConnection() {
 function renderListActions() {
   const items = state.items || [];
   const count = items.filter((i) => i.selected !== false).length;
-  const provider = state.selected_provider || "picnic";
-  const cta = $("btnPrepareCart");
-  cta.disabled = Boolean(busy) || !count;
-  cta.parentElement.classList.toggle("hidden", !items.length);
-  cta.textContent = count
-    ? `${count} Artikel bei ${PROVIDER_NAMES[provider] || provider} suchen`
-    : `Bei ${PROVIDER_NAMES[provider] || provider} suchen`;
+  $("btnPrepareCart").disabled = Boolean(busy) || !count;
+  $("btnAutonomous").disabled = Boolean(busy) || !count;
+  $("autonomousHint").textContent = count ? `1 Klick · ${count} Artikel` : "1 Klick";
+  $("listActions").classList.toggle("hidden", !items.length);
+  $("markDoneRow").classList.toggle("hidden", !items.length);
   const toggle = $("btnToggleAll");
   toggle.classList.toggle("hidden", !items.length);
   toggle.textContent = count === items.length ? "Alle abwählen" : "Alle auswählen";
@@ -371,50 +417,63 @@ function renderBringItems() {
   });
 }
 
-/** Zähler oben in der Kontrolle und Text im Bestätigen-Button */
+/** Zähler und Summe oben in der Kontrolle, Text im Bestätigen-Button */
 function renderPreviewActions() {
-  const items = state.cart_preview?.items || [];
+  const preview = state.cart_preview || {};
+  const items = preview.items || [];
+  const filled = preview.status === "filled";
   const found = items.filter((e) => e.status !== "not_found");
   const missing = items.length - found.length;
-  const included = found.filter((e) => e.include).length;
-  const skipped = found.length - included;
+  const included = found.filter((e) => (filled ? e.cart_status === "added" : e.include));
+  const failed = found.filter((e) => e.cart_status === "failed").length;
+  const skipped = filled ? 0 : found.length - included.length;
+  const n = included.length;
+  const good = filled ? `${n} im Warenkorb` : `${n} ${n === 1 ? "kommt" : "kommen"} mit`;
   $("previewCounts").innerHTML = [
-    included ? `<span class="badge badge-ok">✓ ${included} ${included === 1 ? "kommt" : "kommen"} mit</span>` : "",
+    n ? `<span class="badge badge-ok">✓ ${good}</span>` : "",
+    failed ? `<span class="badge badge-open">${failed} nicht geklappt</span>` : "",
     skipped ? `<span class="badge badge-open">${skipped} abgewählt</span>` : "",
     missing ? `<span class="badge badge-open">${missing} ${missing === 1 ? "fehlt" : "fehlen"}</span>` : ""
   ].join("");
+  const total = formatPrice(
+    included.reduce((sum, e) => sum + (e.price_cents || 0) * (e.quantity || 1), 0)
+  );
+  $("previewTotal").textContent = total ? `ca. ${total}` : "";
   const btn = $("btnConfirmCart");
-  btn.disabled = Boolean(busy) || !included;
-  btn.textContent = included ? `${included} Artikel in den Warenkorb legen` : "In den Warenkorb legen";
+  btn.disabled = Boolean(busy) || !n;
+  btn.textContent = n ? `${n} Artikel in den Warenkorb legen` : "In den Warenkorb legen";
 }
 
 function renderCartPreview() {
   const preview = state.cart_preview || {};
+  const searching = busy?.kind === "prepare" || busy?.kind === "auto";
+  const filled = preview.status === "filled";
+  const failed = preview.status === "error";
   const items = preview.items || [];
-  const searching = busy?.kind === "prepare";
-  const found = items.filter((e) => e.status !== "not_found");
   const missing = items.filter((e) => e.status === "not_found");
+  // Nach dem Füllen nur zeigen, was wirklich versucht wurde (Link-Listen stehen im Ergebnis)
+  const found = items.filter((e) => e.status !== "not_found" && (!filled || e.cart_status));
   const provider = preview.provider || state.selected_provider;
+  const store = PROVIDER_NAMES[provider] || provider;
+  const hasResult = Boolean(state.cart_result) && state.cart_result.status !== "idle";
 
-  $("previewEmpty").classList.toggle("hidden", searching || items.length > 0);
-  $("previewHead").classList.toggle("hidden", searching || (!items.length && !preview.notes));
+  $("previewEmpty").classList.toggle("hidden", searching || items.length > 0 || failed || hasResult);
+  $("previewHead").classList.toggle("hidden", searching || !(filled ? found.length : items.length || failed));
+  $("previewHead").classList.toggle("problem", failed);
   $("previewFound").classList.toggle("hidden", !searching && !found.length);
   $("previewMissing").classList.toggle("hidden", searching || !missing.length);
-  $("confirmArea").classList.toggle("hidden", searching || !items.length);
-
-  $("previewFoundTitle").textContent = searching ? "Wird gesucht …" : "Gefunden";
+  $("confirmArea").classList.toggle("hidden", searching || filled || !items.length);
+  $("previewFoundTitle").textContent = searching ? "Wird gesucht …" : filled ? "Ausgesucht" : "Gefunden";
 
   if (searching) {
     $("previewItemsList").innerHTML = SKELETON;
     return;
   }
 
-  $("previewTitle").textContent = items.length
-    ? `Dein Einkauf bei ${PROVIDER_NAMES[provider] || provider}`
-    : "Kurz prüfen";
-  $("previewNotes").textContent = preview.notes || "Passt alles? Was nicht mit soll, einfach abwählen.";
-  const total = formatPrice(preview.estimated_total_cents);
-  $("previewTotal").textContent = total ? `ca. ${total}` : "";
+  $("previewTitle").textContent = failed ? "Hat nicht geklappt" : `Dein Einkauf bei ${store}`;
+  $("previewNotes").textContent = filled
+    ? ""
+    : preview.notes || "Passt alles? Was nicht mit soll, einfach abwählen.";
 
   $("previewMissingList").innerHTML = missing.map((entry) => `
     <div class="item-row">
@@ -429,54 +488,121 @@ function renderCartPreview() {
 
   const listEl = $("previewItemsList");
   listEl.innerHTML = "";
-  found.forEach((entry) => {
-    const row = document.createElement("div");
-    const imgHtml = entry.image_url
-      ? `<img class="preview-img" src="${escapeHtml(entry.image_url)}" alt="" loading="lazy" />`
-      : "";
-    const sub = [
-      `${entry.quantity}×`,
-      entry.unit_quantity,
-      entry.price_cents ? formatPrice(entry.price_cents) : ""
-    ].filter(Boolean).join(" · ");
-    row.innerHTML = `
-      <label class="item-main">
-        <input type="checkbox" class="check check-green" ${entry.include ? "checked" : ""} />
-        ${imgHtml}
-        <span class="item-info">
-          <span class="item-name">${escapeHtml(entry.product_name || entry.bring_name)}</span>
-          <br /><span class="item-sub">${escapeHtml(sub)}</span>
-          <br /><span class="item-sub">Für: ${escapeHtml(entry.bring_name)}</span>
-          <span class="badge badge-open">Abgewählt</span>
-        </span>
-      </label>
-    `;
-    const chk = row.querySelector("input");
-    const update = () => { row.className = `item-row${entry.include ? "" : " off"}`; };
-    chk.addEventListener("change", () => {
-      entry.include = chk.checked;
-      update();
+  found.forEach((entry) => listEl.appendChild(filled ? filledRow(entry) : previewRow(entry)));
+  renderPreviewActions();
+}
+
+function productImage(product) {
+  return product.image_url
+    ? `<img class="preview-img" src="${escapeHtml(product.image_url)}" alt="" loading="lazy" />`
+    : "";
+}
+
+function productInfo(entry) {
+  const sub = [
+    `${entry.quantity}×`,
+    entry.unit_quantity,
+    formatPrice(entry.price_cents)
+  ].filter(Boolean).join(" · ");
+  return `
+    <span class="item-name">${escapeHtml(entry.product_name || entry.bring_name)}</span>
+    <br /><span class="item-sub">${escapeHtml(sub)}</span>
+    <br /><span class="item-sub">Für: ${escapeHtml(entry.bring_name)}</span>`;
+}
+
+/** Zeile nach dem Füllen: nur anzeigen, nichts mehr zum Ändern */
+function filledRow(entry) {
+  const ok = entry.cart_status === "added";
+  const row = document.createElement("div");
+  row.className = "item-row";
+  row.innerHTML = `
+    <span class="item-main">
+      ${productImage(entry)}
+      <span class="item-info">${productInfo(entry)}</span>
+    </span>
+    <span class="badge ${ok ? "badge-ok" : "badge-problem"}">${ok ? "✓ Drin" : "Nicht geklappt"}</span>`;
+  return row;
+}
+
+const PRODUCT_FIELDS = ["product_id", "product_name", "unit_quantity", "price_cents", "image_url"];
+
+function previewRow(entry) {
+  const block = document.createElement("div");
+  block.className = "item-block";
+  // Feste Reihenfolge, damit beim Umschalten nichts springt
+  const pick = (p) => Object.fromEntries(PRODUCT_FIELDS.map((f) => [f, p[f] ?? null]));
+  const options = [pick(entry), ...(entry.alternatives || []).map(pick)];
+  let open = false;
+
+  const draw = () => {
+    block.innerHTML = `
+      <div class="item-row ${entry.include ? "" : "off"}">
+        <label class="item-main">
+          <input type="checkbox" class="check check-green" ${entry.include ? "checked" : ""} />
+          ${productImage(entry)}
+          <span class="item-info">
+            ${productInfo(entry)}
+            <span class="badge badge-open">Abgewählt</span>
+          </span>
+        </label>
+      </div>
+      ${options.length > 1 ? `
+      <button class="alt-toggle" aria-expanded="${open}">
+        ${open ? "Auswahl schließen" : `${options.length - 1} andere zur Auswahl`}
+        <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+      </button>
+      <div class="alt-list ${open ? "" : "hidden"}" role="radiogroup" aria-label="Auswahl für ${escapeHtml(entry.bring_name)}">
+        ${options.map((o) => `
+        <button class="alt-option" role="radio" aria-checked="${o.product_id === entry.product_id}">
+          ${productImage(o)}
+          <span class="item-info">
+            <span class="item-name">${escapeHtml(o.product_name)}</span>
+            <br /><span class="item-sub">${escapeHtml([o.unit_quantity, formatPrice(o.price_cents)].filter(Boolean).join(" · "))}</span>
+          </span>
+          <span class="alt-mark"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span>
+        </button>`).join("")}
+      </div>` : ""}`;
+
+    block.querySelector(".check").addEventListener("change", (e) => {
+      entry.include = e.target.checked;
+      block.querySelector(".item-row").classList.toggle("off", !entry.include);
       renderPreviewActions();
     });
-    update();
-    listEl.appendChild(row);
-  });
-  renderPreviewActions();
+    block.querySelector(".alt-toggle")?.addEventListener("click", () => {
+      open = !open;
+      draw();
+      block.querySelector(".alt-toggle").focus();
+    });
+    block.querySelectorAll(".alt-option").forEach((btn, i) => {
+      btn.addEventListener("click", () => {
+        Object.assign(entry, options[i], { include: true });
+        entry.alternatives = options.filter((_, k) => k !== i);
+        draw();
+        block.querySelectorAll(".alt-option")[i].focus();
+        renderPreviewActions();
+      });
+    });
+  };
+  draw();
+  return block;
 }
 
 function renderCartResult() {
   const res = state.cart_result;
   const card = document.getElementById("cartResultCard");
-  if (!res || res.status === "idle" || busy?.kind === "prepare" || busy?.kind === "fill") {
+  if (!res || res.status === "idle" || ["prepare", "fill", "auto"].includes(busy?.kind)) {
     card.classList.add("hidden");
     return;
   }
-  // Grün nur bei eindeutigem Erfolg, sonst neutral (Flieder) oder Terrakotta
+  // Grün: alles drin. Flieder: teilweise oder Link-Liste. Terrakotta: nichts geklappt
   const status = String(res.status || "");
   const tone = /^(ok|success|done|filled|completed?)$/i.test(status)
     ? "ok"
     : /error|fail/i.test(status) ? "problem" : "";
   card.className = `card result-card ${tone}`;
+  $("cartResultTitle").textContent = /error|fail/i.test(status)
+    ? "Hat nicht geklappt"
+    : status === "links_ready" ? "Deine Link-Liste" : status === "empty" ? "Nichts zu tun" : "Dein Warenkorb";
   document.getElementById("cartResultMsg").textContent = res.message || "";
   const openBtn = document.getElementById("btnOpenStore");
   if (res.store_url) {
@@ -511,7 +637,17 @@ function renderCredBadges() {
       badge.className = "badge badge-open";
     }
   });
+  const codeOpen = needsPicnicCode();
+  if (codeOpen) {
+    $("badge-picnic").textContent = "Code nötig";
+    $("badge-picnic").className = "badge badge-open";
+  }
   document.querySelectorAll("[data-login-for]").forEach((el) => {
+    if (codeOpen && el.dataset.loginFor === "picnic") {
+      el.textContent = "Code nötig";
+      el.classList.remove("ok");
+      return;
+    }
     const saved = Boolean(flags[el.dataset.loginFor]);
     el.textContent = loadPhase === "ok" ? (saved ? "Login bereit" : "Login offen") : "";
     el.classList.toggle("ok", saved);
@@ -526,10 +662,49 @@ async function saveGitHubSecret(secretName, secretValue) {
   const binSec = window.sodium.from_string(secretValue);
   const encBytes = window.sodium.crypto_box_seal(binSec, binKey);
   const encB64 = window.sodium.to_base64(encBytes, window.sodium.base64_variants.ORIGINAL);
-  await ghFetch(`/actions/secrets/${secretName}`, {
+  await putEncryptedSecret(secretName, encB64, pub.key_id);
+}
+
+/** Legt einen bereits verschlüsselten Wert ab. Lesen kann ihn nur GitHub Actions. */
+function putEncryptedSecret(secretName, encryptedValue, keyId) {
+  return ghFetch(`/actions/secrets/${secretName}`, {
     method: "PUT",
-    body: JSON.stringify({ encrypted_value: encB64, key_id: pub.key_id })
+    body: JSON.stringify({ encrypted_value: encryptedValue, key_id: keyId })
   });
+}
+
+/** Nach bestätigtem Code: den (verschlüsselten) Picnic-Zugang dauerhaft ablegen. */
+async function storePicnicToken() {
+  const auth = state.picnic_auth || {};
+  if (auth.status !== "verified" || !auth.sealed_token) return;
+  if (localStorage.getItem(STORAGE_PICNIC_SAVED) === auth.sealed_token) return;
+  await putEncryptedSecret("PICNIC_AUTH_TOKEN", auth.sealed_token, auth.key_id);
+  localStorage.setItem(STORAGE_PICNIC_SAVED, auth.sealed_token);
+}
+
+/** Neuer Picnic-Login: alten Zugang löschen, sonst würde weiter im alten Konto eingekauft. */
+async function forgetPicnicToken() {
+  try {
+    await ghFetch("/actions/secrets/PICNIC_AUTH_TOKEN", { method: "DELETE" });
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+}
+
+/** Startet einen der beiden Code-Schritte ("picnic_2fa_request" oder "picnic_2fa_verify"). */
+async function runTwoFactorStep(action, inputs) {
+  const pub = await ghFetch("/actions/secrets/public-key");
+  const result = await triggerWorkflowAndWait("cart-action.yml", {
+    action,
+    provider: "picnic",
+    picnic_country: getConfig().country,
+    secrets_public_key: pub.key,
+    secrets_key_id: pub.key_id,
+    ...inputs
+  });
+  if (result === "success" && state.picnic_auth?.status === "verified") {
+    showToast("Picnic ist verbunden. Jetzt kannst du einkaufen!");
+  }
 }
 
 function switchTab(tabId) {
@@ -630,24 +805,41 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   });
 
+  document.getElementById("btnAutonomous").addEventListener("click", () =>
+    runBusy("auto", "Autonomer Einkauf läuft …", async () => {
+      const { strategy, country, markDone } = getConfig();
+      // Auch Abgewähltes mitschicken: Das Backend holt die Liste frisch und gleicht ab
+      const items = (state.items || []).map((i) => ({
+        name: i.name,
+        specification: i.specification || "",
+        quantity: i.quantity || 1,
+        selected: i.selected !== false
+      }));
+      const result = await triggerWorkflowAndWait("cart-action.yml", {
+        action: "autonomous",
+        provider: state.selected_provider || "picnic",
+        items_json: JSON.stringify(items),
+        strategy,
+        mark_done_in_bring: String(markDone),
+        picnic_country: country
+      }, 100);
+      if (result === "success") switchTab("tab-cart");
+    })
+  );
+
   document.getElementById("btnConfirmCart").addEventListener("click", () =>
     runBusy("fill", "Dein Warenkorb wird gefüllt …", async () => {
       const provider = state.cart_preview?.provider || state.selected_provider || "picnic";
-      const items = state.cart_preview?.items || [];
-      const markDone = document.getElementById("chkCompleteBring").checked ? "true" : "false";
-      const { country } = getConfig();
-      const result = await triggerWorkflowAndWait("cart-action.yml", {
+      const items = (state.cart_preview?.items || []).map(({ alternatives, ...entry }) => entry);
+      const { country, markDone } = getConfig();
+      // Das Backend hakt ab und aktualisiert die Liste gleich im selben Durchlauf
+      await triggerWorkflowAndWait("cart-action.yml", {
         action: "confirm_and_fill_cart",
         provider,
         items_json: JSON.stringify(items),
-        mark_done_in_bring: markDone,
+        mark_done_in_bring: String(markDone),
         picnic_country: country
       });
-      // Nach einem Fehler nicht weitermachen, sonst verschwindet der Hinweis
-      if (markDone === "true" && result !== "failed") {
-        startBusy("fill", "Eure Liste wird aktualisiert …");
-        await triggerWorkflowAndWait("sync-bring.yml", {});
-      }
     })
   );
 
@@ -688,6 +880,37 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.setItem(STORAGE_STRATEGY, e.target.value);
   });
 
+  document.querySelectorAll("[data-mark-done]").forEach((el, _, all) => {
+    el.checked = cfg.markDone;
+    el.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_MARK_DONE, String(el.checked));
+      all.forEach((other) => { other.checked = el.checked; });
+    });
+  });
+
+  document.querySelectorAll("[data-2fa-channel]").forEach((btn) => {
+    btn.addEventListener("click", () =>
+      runBusy("code", "Code wird angefordert …", () =>
+        runTwoFactorStep("picnic_2fa_request", { two_factor_channel: btn.dataset["2faChannel"] })
+      )
+    );
+  });
+
+  document.getElementById("btnVerifyTwoFactor").addEventListener("click", () => {
+    const input = document.getElementById("inpTwoFactor");
+    const code = input.value.replace(/\D/g, "");
+    if (code.length < 4) {
+      showBanner("Bitte gib den Code aus der Nachricht von Picnic ein.", { type: "error" });
+      return;
+    }
+    runBusy("code", "Code wird geprüft …", async () => {
+      const auth = state.picnic_auth || {};
+      await putEncryptedSecret("PICNIC_2FA_SESSION", auth.sealed_session, auth.key_id);
+      await runTwoFactorStep("picnic_2fa_verify", { two_factor_code: code });
+      input.value = "";
+    });
+  });
+
   document.querySelectorAll("[data-save-cred]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.saveCred;
@@ -702,6 +925,7 @@ document.addEventListener("DOMContentLoaded", () => {
       runBusy("save", `${name}-Login wird gespeichert …`, async () => {
         await saveGitHubSecret(`${prefix}_EMAIL`, email);
         await saveGitHubSecret(`${prefix}_PASSWORD`, pass);
+        if (id === "picnic") await forgetPicnicToken();
         document.getElementById(`${id}Pass`).value = "";
         btn.closest("details").open = false;
         state.credentials_configured = { ...(state.credentials_configured || {}), [id]: true };

@@ -593,6 +593,7 @@ h2 {
 }
 
 .item-row + .item-row,
+.item-block + .item-block,
 .skeleton + .skeleton {
   border-top: 1px solid var(--border);
 }
@@ -714,6 +715,78 @@ h2 {
   object-fit: contain;
 }
 
+.item-row .badge-problem {
+  background: var(--clay-soft);
+  color: var(--clay-text);
+}
+
+/* Alternativen zum Umschalten */
+
+.alt-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -6px 0 4px;
+  padding: 0 0 0 40px;
+  border: none;
+  background: none;
+  color: var(--plum);
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.alt-toggle .chevron {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+
+.alt-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.alt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+}
+
+.alt-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.alt-option .preview-img {
+  width: 40px;
+  height: 40px;
+}
+
+.alt-option[aria-checked="true"] {
+  border-color: var(--plum);
+  background: var(--plum-soft);
+}
+
+.alt-mark {
+  color: var(--plum);
+  visibility: hidden;
+}
+
+.alt-option[aria-checked="true"] .alt-mark {
+  visibility: visible;
+}
+
 .card-missing {
   background: var(--clay-soft);
   border-color: #f3d6d3;
@@ -768,6 +841,11 @@ h2 {
 }
 
 /* ---------- Ergebnis ---------- */
+
+.card.problem {
+  background: var(--clay-soft);
+  border-color: #f3d6d3;
+}
 
 .result-card {
   background: var(--plum-soft);
@@ -855,6 +933,30 @@ h2 {
   background: var(--plum-press);
 }
 
+.btn-outline {
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+
+.btn-outline:disabled {
+  box-shadow: none;
+}
+
+.btn-two {
+  flex-direction: column;
+  gap: 1px;
+  min-height: 62px;
+  padding: 8px 6px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.btn-two small {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
 .btn-soft {
   background: var(--green-soft);
   color: var(--green);
@@ -895,7 +997,47 @@ h2 {
   background: linear-gradient(to top, var(--bg) 72%, rgba(250, 249, 247, 0));
 }
 
+.cta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 /* ---------- Familie & Logins ---------- */
+
+.two-factor {
+  background: var(--clay-soft);
+  border-color: #f3d6d3;
+}
+
+.two-factor .badge-open {
+  background: var(--surface);
+}
+
+.two-factor p {
+  margin: 6px 0 14px;
+}
+
+.two-factor .btn {
+  margin-top: 12px;
+}
+
+.two-factor .link-btn {
+  display: block;
+  width: 100%;
+}
+
+.problem-text {
+  color: var(--clay-text);
+  font-weight: 600;
+}
+
+.input-code {
+  font-size: 1.4rem;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
 
 .field-label {
   display: block;
@@ -1041,6 +1183,11 @@ details[open] > summary .chevron {
   color: var(--green);
 }
 
+.switch-row .muted {
+  display: block;
+  font-weight: 400;
+}
+
 .switch-row {
   display: flex;
   align-items: center;
@@ -1155,7 +1302,7 @@ details[open] > summary .chevron {
   }
 
   .provider-name {
-    font-size: 0.88rem;
+    font-size: 0.82rem;
   }
 
   .login-name .muted {

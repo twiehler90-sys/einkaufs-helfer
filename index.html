@@ -124,19 +124,31 @@
           <div id="bringItemsList" class="card item-list"></div>
         </div>
 
-        <div class="sticky-cta">
-          <button id="btnPrepareCart" class="btn btn-primary btn-full btn-lg" disabled>Bei Picnic suchen</button>
+        <label id="markDoneRow" class="card switch-row">
+          <span>In Bring! abhaken<span class="muted">Nur was wirklich im Warenkorb liegt</span></span>
+          <input type="checkbox" role="switch" class="switch" data-mark-done />
+        </label>
+
+        <div id="listActions" class="sticky-cta cta-row">
+          <button id="btnPrepareCart" class="btn btn-outline btn-two" disabled>
+            <span>Produkte suchen</span>
+            <small>mit Kontrolle</small>
+          </button>
+          <button id="btnAutonomous" class="btn btn-primary btn-two" disabled>
+            <span>Autonom einkaufen</span>
+            <small id="autonomousHint">1 Klick</small>
+          </button>
         </div>
       </section>
 
       <!-- TAB 2: KONTROLLE -->
       <section id="tab-cart" class="tab-panel">
         <div id="cartResultCard" class="card result-card hidden">
-          <h2>Dein Warenkorb</h2>
+          <h2 id="cartResultTitle">Dein Warenkorb</h2>
           <p id="cartResultMsg"></p>
           <div id="fallbackLinks" class="fallback-links"></div>
           <a id="btnOpenStore" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-full btn-lg">
-            Öffnen &amp; bestellen
+            Jetzt öffnen &amp; bestellen
             <svg class="icon" aria-hidden="true"><use href="#i-out" /></svg>
           </a>
         </div>
@@ -169,8 +181,8 @@
 
         <div id="confirmArea" class="hidden">
           <label class="card switch-row">
-            <span>Danach in Bring! abhaken</span>
-            <input type="checkbox" id="chkCompleteBring" role="switch" class="switch" />
+            <span>In Bring! abhaken<span class="muted">Nur was wirklich im Warenkorb liegt</span></span>
+            <input type="checkbox" role="switch" class="switch" data-mark-done />
           </label>
           <div class="sticky-cta">
             <button id="btnConfirmCart" class="btn btn-primary btn-full btn-lg" disabled>In den Warenkorb legen</button>
@@ -180,6 +192,24 @@
 
       <!-- TAB 3: FAMILIE & LOGINS -->
       <section id="tab-settings" class="tab-panel">
+        <div id="twoFactorCard" class="card two-factor hidden">
+          <div class="row-between">
+            <h2>Picnic-Code</h2>
+            <span class="badge badge-open">Aktion nötig</span>
+          </div>
+          <p id="twoFactorText"></p>
+          <div id="twoFactorRequest">
+            <button class="btn btn-primary btn-full" data-2fa-channel="SMS">Code per SMS schicken</button>
+            <button class="link-btn" data-2fa-channel="EMAIL">Lieber per E-Mail</button>
+          </div>
+          <div id="twoFactorVerify">
+            <label class="field-label" for="inpTwoFactor">Code eingeben</label>
+            <input id="inpTwoFactor" class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" />
+            <button id="btnVerifyTwoFactor" class="btn btn-primary btn-full">Code bestätigen</button>
+            <button class="link-btn" data-2fa-channel="SMS">Neuen Code schicken</button>
+          </div>
+        </div>
+
         <div class="card">
           <div class="row-between">
             <h2>Dieses Handy</h2>
