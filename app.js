@@ -683,6 +683,7 @@ function renderCartPreview() {
     : preview.notes || "Passt alles? Was nicht mit soll, einfach abwählen.";
 
   $("previewMissingList").innerHTML = missing.map((entry) => `
+    <div class="item-block">
     <div class="item-row">
       <span class="item-main">
         <span class="item-info">
@@ -691,12 +692,40 @@ function renderCartPreview() {
         </span>
       </span>
       <span class="badge badge-open">Fehlt</span>
+    </div>
+    ${offersBlock(entry)}
     </div>`).join("");
 
   const listEl = $("previewItemsList");
   listEl.innerHTML = "";
   found.forEach((entry) => listEl.appendChild(filled ? filledRow(entry) : previewRow(entry)));
   renderPreviewActions();
+}
+
+/** Andere Händler für einen nicht gefundenen Artikel. Nur https-Links werden angezeigt. */
+function offersBlock(entry) {
+  const offers = (entry.alternative_offers || []).filter((o) => /^https:\/\//i.test(o?.url));
+  if (!offers.length) return "";
+  return `
+    <div class="offers">
+      <h4 class="offers-title">Günstige seriöse Alternativen</h4>
+      <ul class="offers-list">
+        ${offers.map((o) => `
+        <li class="offer">
+          <div class="offer-info">
+            <span class="offer-shop">${escapeHtml(o.shop)}</span>
+            ${o.category ? `<span class="badge badge-family">${escapeHtml(o.category)}</span>` : ""}
+            <span class="offer-title">${escapeHtml(o.title)}</span>
+          </div>
+          <div class="offer-action">
+            ${o.price_hint ? `<span class="price">${escapeHtml(o.price_hint)}</span>` : ""}
+            <a class="offer-link" href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer"
+              aria-label="Zum Angebot bei ${escapeHtml(o.shop)} für ${escapeHtml(entry.bring_name)}">Zum Angebot →</a>
+          </div>
+        </li>`).join("")}
+      </ul>
+      ${offers.some((o) => o.price_hint) ? `<p class="offers-note">Preise ohne Gewähr, Versand kommt eventuell dazu.</p>` : ""}
+    </div>`;
 }
 
 function productImage(product) {
@@ -1037,7 +1066,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnConfirmCart").addEventListener("click", () =>
     runBusy("fill", "Dein Warenkorb wird gefüllt …", async () => {
       const provider = state.cart_preview?.provider || state.selected_provider || "picnic";
-      const items = (state.cart_preview?.items || []).map(({ alternatives, ...entry }) => entry);
+      const items = (state.cart_preview?.items || []).map(
+        ({ alternatives, alternative_offers, ...entry }) => entry
+      );
       const { country, markDone } = getConfig();
       // Das Backend hakt ab und aktualisiert die Liste gleich im selben Durchlauf
       await triggerWorkflowAndWait("cart-action.yml", {

@@ -851,6 +851,101 @@ h2 {
   background: var(--surface);
 }
 
+.card-missing .item-block + .item-block {
+  border-color: #f3d6d3;
+}
+
+/* Andere Händler für nicht gefundene Artikel */
+
+.offers {
+  margin-bottom: 14px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.offers-title {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--green);
+}
+
+.offers-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+}
+
+.offer + .offer {
+  border-top: 1px solid var(--border);
+}
+
+.offer:last-child {
+  padding-bottom: 0;
+}
+
+.offer-info {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.offer-shop {
+  margin-right: 4px;
+  font-weight: 700;
+}
+
+.offer-info .badge {
+  padding: 2px 8px;
+  font-size: 0.72rem;
+}
+
+.offer-title {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.86rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.offer-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.offer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.offers-note {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .price {
   font-weight: 700;
   font-size: 1.1rem;
