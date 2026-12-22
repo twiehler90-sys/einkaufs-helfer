@@ -2,225 +2,472 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF9F7" />
+  <meta name="color-scheme" content="light" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Einkauf" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
-  <title>Einkaufs-Helfer</title>
+  <title>Unser Einkauf</title>
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.13/dist/browsers/sodium.js" defer></script>
+  <!-- LibSodium: feste Version + Prüfsumme. Reihenfolge wichtig (erst Kern, dann Wrapper). -->
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/libsodium@0.7.13/dist/modules/libsodium.js" integrity="sha384-SnI6QJTelmxon+8sc89dkWPTJjMT2xMjKtKC4lTAJrkY3NxMvQfMfMCA2fi+kNlO"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.13/dist/modules/libsodium-wrappers.js" integrity="sha384-RP9UsCc5EexLsuVeCjf7b+lBnH9zCtNecfZX7tZGZGf9jkivozWYfHAzboabg8QR"></script>
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6.5l1.5 1.5L8 5M4 12.5L5.5 14 8 11M4 18.5L5.5 20 8 17M12 6.5h8M12 12.5h8M12 18.5h8" /></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5.5 8h13l1 11.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5" /></symbol>
+    <symbol id="i-family" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3" /><circle cx="16.5" cy="9" r="2.5" /><path d="M2.5 19.5c0-3.5 2.4-5.5 5.5-5.5s5.5 2 5.5 5.5M16 14.5c3.2-.3 5.5 1.7 5.5 5" /></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15" /></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2.5 6.5h11V17h-11zM13.5 10h4l3.5 3.5V17h-7.5" /><circle cx="7" cy="17.5" r="2" class="fill-bg" /><circle cx="17" cy="17.5" r="2" class="fill-bg" /></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4.5 11v9h15v-9M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" /></symbol>
+    <symbol id="i-bottle" viewBox="0 0 24 24"><path d="M10 2.5h4V7c0 1.5 2.5 2.5 2.5 5.5v7a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-7C7.5 9.5 10 8.5 10 7zM7.5 13h9M7.5 17.5h9" /></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5 13.5h6L10.5 21.5 19 10h-6z" /></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" /></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.3v.2" /></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.7v.2" /></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5.5 10.5h13V20h-13zM8 10.5V7.5a4 4 0 0 1 8 0v3" /></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7L12 17" /></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M8 10.5H5.5V21h13V10.5H16" /></symbol>
+    <symbol id="i-plus-box" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3" /></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M12 7v7M9 11.5l3 3 3-3" /></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-8.5 8.5" /></symbol>
+  </svg>
+
   <div class="app-shell">
     <header class="top-bar">
-      <div>
-        <h1>Einkaufs-Helfer</h1>
-        <p id="syncStatusText" class="subtitle">Nicht verbunden</p>
+      <div class="top-row">
+        <h1>Unser Einkauf</h1>
+        <button id="btnRefresh" class="icon-btn" aria-label="Neu laden">
+          <svg class="icon" aria-hidden="true"><use href="#i-refresh" /></svg>
+        </button>
       </div>
-      <button id="btnRefresh" class="icon-btn" title="Aktualisieren" aria-label="Aktualisieren">
-        ↻
-      </button>
+      <div class="top-meta">
+        <span id="statusChip" class="chip" data-state="action" role="status">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="statusChipText">Einrichten</span>
+        </span>
+        <span id="todayText" class="muted"></span>
+      </div>
     </header>
 
-    <div id="banner" class="banner hidden" role="alert"></div>
+    <div id="busyCard" class="busy-card hidden" role="status">
+      <svg class="busy-bag" viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="hop hop-1" cx="22" cy="12" r="5" />
+        <circle class="hop hop-2" cx="32" cy="12" r="5" />
+        <circle class="hop hop-3" cx="42" cy="12" r="5" />
+        <path class="bag-body" d="M12 28h40l3 27a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4z" />
+        <path class="bag-smile" d="M24 38a8 8 0 0 0 16 0" />
+      </svg>
+      <div class="busy-text">
+        <strong id="busyTitle">Wird aktualisiert …</strong>
+        <span id="busyHint" class="muted">Dauert meist 15–30 Sekunden.</span>
+        <span class="busy-track" aria-hidden="true"><span></span></span>
+      </div>
+    </div>
+
+    <div id="banner" class="banner hidden" role="alert">
+      <svg class="icon" aria-hidden="true"><use id="bannerIcon" href="#i-info" /></svg>
+      <div class="banner-body">
+        <span id="bannerText"></span>
+        <button id="bannerAction" class="link-btn hidden"></button>
+        <details id="bannerDetails" class="hidden">
+          <summary>Details für die Fehlersuche</summary>
+          <code id="bannerDetailText"></code>
+        </details>
+      </div>
+    </div>
 
     <main class="content">
       <!-- TAB 1: LISTE -->
       <section id="tab-list" class="tab-panel active">
-        <div class="card row-between">
-          <div>
-            <strong id="activeListName">Bring! Liste</strong>
+        <div class="card list-head">
+          <div class="list-head-text">
+            <span class="badge badge-family">Familienliste</span>
+            <h2 id="activeListName">Bring! Liste</h2>
             <div id="itemCountText" class="muted">0 Artikel</div>
+            <div id="syncStatusText" class="muted"></div>
           </div>
-          <button id="btnSyncBring" class="btn btn-secondary btn-sm">
-            Bring! abrufen
-          </button>
+          <button id="btnSyncBring" class="btn btn-soft">Liste holen</button>
         </div>
 
-        <div class="card">
-          <div class="section-title">1. Anbieter wählen</div>
+        <div class="group">
+          <h3 class="section-title">Wo kaufen wir ein?</h3>
           <div class="provider-grid" id="providerGrid">
-            <button class="provider-card active" data-provider="picnic">
-              <span class="provider-badge">🛒</span>
-              <span>Picnic</span>
+            <button class="provider-card active" data-provider="picnic" aria-pressed="true">
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-truck" /></svg></span>
+              <span class="provider-text"><span class="provider-name">Picnic</span><span class="provider-login" data-login-for="picnic"></span></span>
             </button>
-            <button class="provider-card" data-provider="aldi">
-              <span class="provider-badge">🏪</span>
-              <span>ALDI</span>
+            <button class="provider-card" data-provider="aldi" aria-pressed="false">
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-shop" /></svg></span>
+              <span class="provider-text"><span class="provider-name">ALDI</span><span class="provider-login" data-login-for="aldi"></span></span>
             </button>
-            <button class="provider-card" data-provider="flaschenpost">
-              <span class="provider-badge">🍾</span>
-              <span>Flaschenpost</span>
+            <button class="provider-card" data-provider="flaschenpost" aria-pressed="false">
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-bottle" /></svg></span>
+              <span class="provider-text"><span class="provider-name">Flaschenpost</span><span class="provider-login" data-login-for="flaschenpost"></span></span>
             </button>
-            <button class="provider-card" data-provider="flink">
-              <span class="provider-badge">⚡</span>
-              <span>Flink</span>
+            <button class="provider-card" data-provider="flink" aria-pressed="false">
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg></span>
+              <span class="provider-text"><span class="provider-name">Flink</span><span class="provider-login" data-login-for="flink"></span></span>
             </button>
           </div>
         </div>
 
-        <div class="card">
-          <div class="row-between" style="margin-bottom: 10px;">
-            <span class="section-title" style="margin:0;">2. Artikel auswählen</span>
-            <button id="btnToggleAll" class="link-btn">Alle an/abwählen</button>
+        <div class="group">
+          <div class="row-between">
+            <h3 class="section-title">Was kommt mit?</h3>
+            <button id="btnToggleAll" class="link-btn hidden">Alle abwählen</button>
           </div>
-          <div id="bringItemsList" class="item-list">
-            <div class="empty-state">
-              Noch keine Artikel geladen. Verbinde dich unter „Zugänge“ oder tippe auf „Bring! abrufen“.
-            </div>
+          <div id="dotLegend" class="legend hidden">
+            <span><i class="dot dot-selected"></i>ausgewählt</span>
+            <span><i class="dot dot-found"></i>zuletzt gefunden</span>
+            <span><i class="dot dot-missing"></i>nicht gefunden</span>
           </div>
+          <div id="bringItemsList" class="card item-list"></div>
         </div>
 
-        <div class="sticky-cta">
-          <button id="btnPrepareCart" class="btn btn-primary btn-full">
-            Produkte bei Picnic suchen
+        <label id="markDoneRow" class="card switch-row">
+          <span>In Bring! abhaken<span class="muted">Nur was wirklich im Warenkorb liegt</span></span>
+          <input type="checkbox" role="switch" class="switch" data-mark-done />
+        </label>
+
+        <div id="listActions" class="sticky-cta cta-row">
+          <button id="btnPrepareCart" class="btn btn-outline btn-two" disabled>
+            <span>Produkte suchen</span>
+            <small>mit Kontrolle</small>
+          </button>
+          <button id="btnAutonomous" class="btn btn-primary btn-two" disabled>
+            <span>Autonom einkaufen</span>
+            <small id="autonomousHint">1 Klick</small>
           </button>
         </div>
       </section>
 
-      <!-- TAB 2: KONTROLLE & BESTELLEN -->
+      <!-- TAB 2: KONTROLLE -->
       <section id="tab-cart" class="tab-panel">
         <div id="cartResultCard" class="card result-card hidden">
-          <div class="section-title">Warenkorb-Ergebnis</div>
+          <h2 id="cartResultTitle">Dein Warenkorb</h2>
           <p id="cartResultMsg"></p>
           <div id="fallbackLinks" class="fallback-links"></div>
-          <a id="btnOpenStore" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-full" style="margin-top:12px;">
-            Jetzt öffnen & bestellen
+          <a id="btnOpenStore" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-full btn-lg">
+            Jetzt öffnen &amp; bestellen
+            <svg class="icon" aria-hidden="true"><use href="#i-out" /></svg>
           </a>
         </div>
 
-        <div class="card">
-          <div class="row-between" style="margin-bottom:8px;">
-            <span class="section-title" style="margin:0;">Kontrolle vor dem Warenkorb</span>
-            <span id="previewTotal" class="price-pill"></span>
+        <div id="previewHead" class="card">
+          <div class="row-between">
+            <h2 id="previewTitle">Kurz prüfen</h2>
+            <span id="previewTotal" class="price"></span>
           </div>
-          <p id="previewNotes" class="muted" style="margin-bottom:12px;">
-            Wähle im Tab „Liste“ einen Anbieter und tippe auf „Produkte suchen“.
-          </p>
-          <div id="previewItemsList" class="item-list"></div>
+          <p id="previewNotes" class="muted"></p>
+          <div id="previewCounts" class="counts"></div>
         </div>
 
-        <div class="card">
-          <label class="checkbox-row">
-            <input type="checkbox" id="chkCompleteBring" />
-            <span>Nach dem Hinzufügen in Bring! abhaken</span>
+        <div id="previewMissing" class="group hidden">
+          <h3 class="section-title">Nicht gefunden</h3>
+          <div id="previewMissingList" class="card item-list card-missing"></div>
+        </div>
+
+        <div id="previewFound" class="group hidden">
+          <h3 id="previewFoundTitle" class="section-title">Gefunden</h3>
+          <div id="previewItemsList" class="card item-list"></div>
+        </div>
+
+        <div id="previewEmpty" class="card empty-state">
+          <span class="tile tile-lg"><svg class="icon" aria-hidden="true"><use href="#i-bag" /></svg></span>
+          <strong>Hier gibt es noch nichts zu prüfen</strong>
+          <span class="muted">Wähle in der Liste einen Laden und starte die Suche.</span>
+          <button id="btnGoToList" class="btn btn-soft">Zur Liste</button>
+        </div>
+
+        <div id="confirmArea" class="hidden">
+          <label class="card switch-row">
+            <span>In Bring! abhaken<span class="muted">Nur was wirklich im Warenkorb liegt</span></span>
+            <input type="checkbox" role="switch" class="switch" data-mark-done />
           </label>
-        </div>
-
-        <div class="sticky-cta">
-          <button id="btnConfirmCart" class="btn btn-primary btn-full" disabled>
-            Bestätigen & in Warenkorb legen
-          </button>
+          <div class="sticky-cta">
+            <button id="btnConfirmCart" class="btn btn-primary btn-full btn-lg" disabled>In den Warenkorb legen</button>
+          </div>
         </div>
       </section>
 
-      <!-- TAB 3: ZUGÄNGE & EINRICHTUNG -->
+      <!-- TAB 3: FAMILIE & LOGINS -->
       <section id="tab-settings" class="tab-panel">
-        <div class="card">
-          <div class="section-title">Haushalt & Handy-Verbindung</div>
-          <p class="muted" style="margin-bottom:10px;">
-            Einmalig auf deinem Handy einrichten – danach kannst du den Einrichtungs-Link direkt an deine Frau schicken.
-          </p>
-          <label class="field-label">GitHub Backend-Repo</label>
-          <input id="inpRepo" type="text" class="input" value="twiehler90-sys/einkaufs-helfer-backend" placeholder="owner/repo" />
-          <label class="field-label">GitHub Token (Fine-Grained PAT)</label>
-          <input id="inpToken" type="password" class="input" placeholder="github_pat_..." />
-          <div class="btn-row">
-            <button id="btnSaveConnection" class="btn btn-primary">Verbinden</button>
-            <button id="btnShareLink" class="btn btn-secondary">Link für Frau kopieren</button>
+        <div id="twoFactorCard" class="card two-factor hidden">
+          <div class="row-between">
+            <h2>Picnic-Code</h2>
+            <span class="badge badge-open">Aktion nötig</span>
+          </div>
+          <p id="twoFactorText"></p>
+          <div id="twoFactorRequest">
+            <button class="btn btn-primary btn-full" data-2fa-channel="SMS">Code per SMS schicken</button>
+            <button class="link-btn" data-2fa-channel="EMAIL">Lieber per E-Mail</button>
+          </div>
+          <div id="twoFactorVerify">
+            <label class="field-label" for="inpTwoFactor">Code eingeben</label>
+            <input id="inpTwoFactor" class="input input-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" />
+            <button id="btnVerifyTwoFactor" class="btn btn-primary btn-full">Code bestätigen</button>
+            <button class="link-btn" data-2fa-channel="SMS">Neuen Code schicken</button>
           </div>
         </div>
 
-        <div class="card">
-          <div class="section-title">Einstellungen</div>
-          <label class="field-label">Picnic Land</label>
-          <select id="selCountry" class="input">
-            <option value="DE">Deutschland (DE)</option>
-            <option value="NL">Niederlande (NL)</option>
-            <option value="BE">Belgien (BE)</option>
-          </select>
-          <label class="field-label">Produktauswahl bei mehreren Treffern</label>
-          <select id="selStrategy" class="input">
-            <option value="first">Beliebtestes (erster Treffer)</option>
-            <option value="cheapest">Günstigstes Produkt</option>
-          </select>
+        <div id="setupCard" class="card setup hidden">
+          <h2>In 2 Minuten startklar</h2>
+          <p class="muted">Das macht nur eine Person von euch, und nur einmal.</p>
+
+          <div id="setupInstallFirst" class="callout hidden">
+            <svg class="icon" aria-hidden="true"><use href="#i-install" /></svg>
+            <div>
+              <strong>iPhone: erst installieren</strong>
+              <span>Richte danach alles in der installierten App ein. Sonst musst du es doppelt machen.</span>
+              <button class="link-btn" data-scroll-to="installCard">Zeig mir, wie</button>
+            </div>
+          </div>
+
+          <div class="callout">
+            <svg class="icon" aria-hidden="true"><use href="#i-link" /></svg>
+            <div>
+              <strong>Einladungs-Link bekommen?</strong>
+              <span>Dann überspringe die Schritte 1 bis 4.</span>
+              <button class="link-btn" data-scroll-to="setupPaste">Gleich zum Einfügen</button>
+            </div>
+          </div>
+
+          <ol class="steps">
+            <li>
+              <h3>GitHub öffnen</h3>
+              <p>Melde dich dort als <strong data-repo-owner></strong> an. Name, Ablaufdatum und Rechte sind schon ausgefüllt.</p>
+              <a id="lnkCreateToken" class="btn btn-primary btn-full" href="#" target="_blank" rel="noopener">GitHub öffnen <svg class="icon" aria-hidden="true"><use href="#i-out" /></svg></a>
+            </li>
+            <li>
+              <h3>Speicher auswählen</h3>
+              <p>Suche den Abschnitt <strong lang="en">Repository access</strong>:</p>
+              <div class="mock" lang="en">
+                <div class="mock-row"><span class="mock-radio"></span>All repositories</div>
+                <div class="mock-row on"><span class="mock-radio"></span>Only select repositories</div>
+                <div class="mock-row on sub"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><span data-repo-name></span></div>
+              </div>
+            </li>
+            <li>
+              <h3>Rechte prüfen</h3>
+              <p>Bei <strong lang="en">Permissions</strong> müssen diese drei stehen:</p>
+              <div class="mock" lang="en">
+                <div class="mock-row on"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Actions<em>Read and write</em></div>
+                <div class="mock-row on"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Contents<em>Read and write</em></div>
+                <div class="mock-row on"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Secrets<em>Read and write</em></div>
+              </div>
+              <p class="field-hint">„Metadata“ steht von allein dabei. Das ist richtig so.</p>
+            </li>
+            <li>
+              <h3>Schlüssel kopieren</h3>
+              <p>Tippe ganz unten auf <strong lang="en">Generate token</strong>. Kopiere dann den langen Text:</p>
+              <div class="mock"><div class="mock-row on"><code>github_pat_11AB…</code></div></div>
+              <p class="field-hint">GitHub zeigt ihn nur einmal. Lass die Seite offen, bis Schritt 5 geklappt hat.</p>
+            </li>
+            <li id="setupPaste">
+              <h3>Hier einfügen</h3>
+              <label class="field-label" for="inpSetup">Schlüssel oder Einladungs-Link</label>
+              <input id="inpSetup" type="password" class="input" autocomplete="off" placeholder="Lange tippen, dann „Einfügen“" />
+              <div id="setupResult" class="setup-result hidden" role="status"></div>
+              <button id="btnSetup" class="btn btn-primary btn-full btn-lg">Prüfen und verbinden</button>
+              <p class="field-hint">Der Schlüssel bleibt nur auf diesem Handy.</p>
+            </li>
+          </ol>
         </div>
 
-        <div class="card">
-          <div class="section-title">Logindaten (verschlüsselt in GitHub Secrets)</div>
-          <p class="muted" style="margin-bottom:12px;">
-            Passwörter werden direkt auf deinem Handy verschlüsselt und sicher gespeichert.
-          </p>
+        <div class="card" data-needs-token>
+          <div class="row-between">
+            <h2>Dieses Handy</h2>
+            <span id="badge-connection" class="badge badge-open">Noch offen</span>
+          </div>
+          <p id="connectionText" class="muted">Trage einmal euren Familien-Schlüssel ein. Dann lädt die Liste von allein.</p>
+          <details id="connectionDetails" class="plain-details">
+            <summary>Familien-Schlüssel <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg></summary>
+            <label class="field-label" for="inpToken">Schlüssel</label>
+            <input id="inpToken" type="password" class="input" autocomplete="off" placeholder="github_pat_…" />
+            <p class="field-hint">Das ist euer GitHub-Token. Er wird nur auf diesem Handy gespeichert. <a id="lnkRenewToken" href="#" target="_blank" rel="noopener">Neuen erstellen</a></p>
+            <label class="field-label" for="inpRepo">Familien-Speicher</label>
+            <input id="inpRepo" type="text" class="input" autocapitalize="none" autocorrect="off" spellcheck="false" value="twiehler90-sys/einkaufs-helfer-backend" placeholder="name/speicher" />
+            <p class="field-hint">Schon richtig ausgefüllt. Nur ändern, wenn ihr umzieht.</p>
+            <button id="btnSaveConnection" class="btn btn-primary btn-full">Prüfen und speichern</button>
+          </details>
+        </div>
 
-          <div class="cred-group">
-            <div class="row-between">
-              <strong>Bring!</strong>
-              <span id="badge-bring" class="status-badge">Offen</span>
+        <div id="installCard" class="card install">
+          <div class="invite">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-install" /></svg></span>
+            <div>
+              <h2>Als App installieren</h2>
+              <p class="muted">Dann liegt „Einkauf“ auf deinem Startbildschirm.</p>
             </div>
-            <input id="bringEmail" type="email" class="input" placeholder="Bring! E-Mail" />
-            <input id="bringPass" type="password" class="input" placeholder="Bring! Passwort" />
-            <button class="btn btn-secondary btn-sm" data-save-cred="bring">Bring! speichern</button>
+          </div>
+          <button id="btnInstall" class="btn btn-primary btn-full hidden">App installieren</button>
+
+          <div data-platform="ios">
+            <h3 class="platform-title">iPhone (Safari)</h3>
+            <ol class="mini-steps">
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-share" /></svg></span><span>Tippe auf <strong>Teilen</strong>. Nicht zu sehen? Dann erst auf <strong>•••</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-plus-box" /></svg></span><span>Wähle <strong>Zum Home-Bildschirm</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span><span>Tippe auf <strong>Hinzufügen</strong> und öffne die neue App</span></li>
+            </ol>
+            <div id="iosCarryOver" class="callout hidden">
+              <svg class="icon" aria-hidden="true"><use href="#i-link" /></svg>
+              <div>
+                <strong>Vorher Link kopieren</strong>
+                <span>Die neue App fragt einmal danach. Füge ihn dort bei „Hier einfügen“ ein.</span>
+                <button id="btnCopyForInstall" class="link-btn">Link kopieren</button>
+              </div>
+            </div>
           </div>
 
-          <div class="cred-group">
-            <div class="row-between">
-              <strong>Picnic</strong>
-              <span id="badge-picnic" class="status-badge">Offen</span>
-            </div>
-            <input id="picnicEmail" type="email" class="input" placeholder="Picnic E-Mail" />
-            <input id="picnicPass" type="password" class="input" placeholder="Picnic Passwort" />
-            <button class="btn btn-secondary btn-sm" data-save-cred="picnic">Picnic speichern</button>
+          <div data-platform="android">
+            <h3 class="platform-title">Android (Chrome)</h3>
+            <ol class="mini-steps">
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-dots" /></svg></span><span>Tippe oben rechts auf die <strong>drei Punkte</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-install" /></svg></span><span>Wähle <strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong></span></li>
+              <li><span class="mini-icon"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span><span>Tippe auf <strong>Installieren</strong></span></li>
+            </ol>
           </div>
+        </div>
 
-          <div class="cred-group">
-            <div class="row-between">
-              <strong>ALDI</strong>
-              <span id="badge-aldi" class="status-badge">Offen</span>
+        <div class="card card-family" data-needs-token>
+          <div class="invite">
+            <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-family" /></svg></span>
+            <div>
+              <h2>Familie einladen</h2>
+              <p class="muted">Schicke den Link an das zweite Handy. Antippen, fertig.</p>
             </div>
-            <input id="aldiEmail" type="email" class="input" placeholder="ALDI E-Mail" />
-            <input id="aldiPass" type="password" class="input" placeholder="ALDI Passwort" />
-            <button class="btn btn-secondary btn-sm" data-save-cred="aldi">ALDI speichern</button>
           </div>
+          <button id="btnShareLink" class="btn btn-plum btn-full">
+            <svg class="icon" aria-hidden="true"><use href="#i-link" /></svg>
+            <span id="shareLabel">Einladungs-Link kopieren</span>
+          </button>
+          <p class="field-hint">Der Link enthält euren Schlüssel. Schicke ihn nur direkt an deine Familie, nie in Gruppen.</p>
+        </div>
 
-          <div class="cred-group">
-            <div class="row-between">
-              <strong>Flaschenpost</strong>
-              <span id="badge-flaschenpost" class="status-badge">Offen</span>
+        <div class="group" data-needs-token>
+          <h3 class="section-title">Logins</h3>
+          <div class="card login-list">
+          <details class="login">
+            <summary>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-list" /></svg></span>
+              <span class="login-name"><strong>Bring!</strong><span class="muted">Eure Einkaufsliste</span></span>
+              <span id="badge-bring" class="badge badge-open">Noch offen</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </summary>
+            <div class="login-body">
+              <label class="field-label" for="bringEmail">E-Mail</label>
+              <input id="bringEmail" type="email" class="input" autocomplete="off" autocapitalize="none" placeholder="name@beispiel.de" />
+              <label class="field-label" for="bringPass">Passwort</label>
+              <input id="bringPass" type="password" class="input" autocomplete="off" placeholder="Dein Bring!-Passwort" />
+              <button class="btn btn-primary btn-full" data-save-cred="bring">Bring!-Login speichern</button>
             </div>
-            <input id="flaschenpostEmail" type="email" class="input" placeholder="Flaschenpost E-Mail" />
-            <input id="flaschenpostPass" type="password" class="input" placeholder="Flaschenpost Passwort" />
-            <button class="btn btn-secondary btn-sm" data-save-cred="flaschenpost">Flaschenpost speichern</button>
+          </details>
+          <details class="login">
+            <summary>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-truck" /></svg></span>
+              <span class="login-name"><strong>Picnic</strong><span class="muted">Lieferdienst</span></span>
+              <span id="badge-picnic" class="badge badge-open">Noch offen</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </summary>
+            <div class="login-body">
+              <label class="field-label" for="picnicEmail">E-Mail</label>
+              <input id="picnicEmail" type="email" class="input" autocomplete="off" autocapitalize="none" placeholder="name@beispiel.de" />
+              <label class="field-label" for="picnicPass">Passwort</label>
+              <input id="picnicPass" type="password" class="input" autocomplete="off" placeholder="Dein Picnic-Passwort" />
+              <button class="btn btn-primary btn-full" data-save-cred="picnic">Picnic-Login speichern</button>
+            </div>
+          </details>
+          <details class="login">
+            <summary>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-shop" /></svg></span>
+              <span class="login-name"><strong>ALDI</strong><span class="muted">Supermarkt</span></span>
+              <span id="badge-aldi" class="badge badge-open">Noch offen</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </summary>
+            <div class="login-body">
+              <label class="field-label" for="aldiEmail">E-Mail</label>
+              <input id="aldiEmail" type="email" class="input" autocomplete="off" autocapitalize="none" placeholder="name@beispiel.de" />
+              <label class="field-label" for="aldiPass">Passwort</label>
+              <input id="aldiPass" type="password" class="input" autocomplete="off" placeholder="Dein ALDI-Passwort" />
+              <button class="btn btn-primary btn-full" data-save-cred="aldi">ALDI-Login speichern</button>
+            </div>
+          </details>
+          <details class="login">
+            <summary>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-bottle" /></svg></span>
+              <span class="login-name"><strong>Flaschenpost</strong><span class="muted">Getränke &amp; mehr</span></span>
+              <span id="badge-flaschenpost" class="badge badge-open">Noch offen</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </summary>
+            <div class="login-body">
+              <label class="field-label" for="flaschenpostEmail">E-Mail</label>
+              <input id="flaschenpostEmail" type="email" class="input" autocomplete="off" autocapitalize="none" placeholder="name@beispiel.de" />
+              <label class="field-label" for="flaschenpostPass">Passwort</label>
+              <input id="flaschenpostPass" type="password" class="input" autocomplete="off" placeholder="Dein Flaschenpost-Passwort" />
+              <button class="btn btn-primary btn-full" data-save-cred="flaschenpost">Flaschenpost-Login speichern</button>
+            </div>
+          </details>
+          <details class="login">
+            <summary>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-bolt" /></svg></span>
+              <span class="login-name"><strong>Flink</strong><span class="muted">Schnelle Lieferung</span></span>
+              <span id="badge-flink" class="badge badge-open">Noch offen</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+            </summary>
+            <div class="login-body">
+              <label class="field-label" for="flinkEmail">E-Mail</label>
+              <input id="flinkEmail" type="email" class="input" autocomplete="off" autocapitalize="none" placeholder="name@beispiel.de" />
+              <label class="field-label" for="flinkPass">Passwort</label>
+              <input id="flinkPass" type="password" class="input" autocomplete="off" placeholder="Dein Flink-Passwort" />
+              <button class="btn btn-primary btn-full" data-save-cred="flink">Flink-Login speichern</button>
+            </div>
+          </details>
           </div>
+          <p class="field-hint lock-hint"><svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg>Passwörter werden schon auf deinem Handy verschlüsselt.</p>
+        </div>
 
-          <div class="cred-group">
-            <div class="row-between">
-              <strong>Flink</strong>
-              <span id="badge-flink" class="status-badge">Offen</span>
-            </div>
-            <input id="flinkEmail" type="email" class="input" placeholder="Flink E-Mail" />
-            <input id="flinkPass" type="password" class="input" placeholder="Flink Passwort" />
-            <button class="btn btn-secondary btn-sm" data-save-cred="flink">Flink speichern</button>
+        <div class="group" data-needs-token>
+          <h3 class="section-title">Vorlieben</h3>
+          <div class="card">
+            <label class="field-label" for="selStrategy">Bei mehreren Treffern</label>
+            <select id="selStrategy" class="input">
+              <option value="first">Das beliebteste nehmen</option>
+              <option value="cheapest">Das günstigste nehmen</option>
+            </select>
+            <label class="field-label" for="selCountry">Picnic-Land</label>
+            <select id="selCountry" class="input">
+              <option value="DE">Deutschland</option>
+              <option value="NL">Niederlande</option>
+              <option value="BE">Belgien</option>
+            </select>
           </div>
         </div>
       </section>
     </main>
 
-    <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="tab-list">
-        <span>📝</span>
+    <div id="toast" class="toast" role="status"></div>
+
+    <nav class="bottom-nav" aria-label="Hauptmenü">
+      <button class="nav-btn active" data-tab="tab-list" aria-current="page">
+        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-list" /></svg></span>
         <span>Liste</span>
       </button>
       <button class="nav-btn" data-tab="tab-cart">
-        <span>🛒</span>
+        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-bag" /></svg></span>
         <span>Kontrolle</span>
       </button>
       <button class="nav-btn" data-tab="tab-settings">
-        <span>🔐</span>
-        <span>Zugänge</span>
+        <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-family" /></svg></span>
+        <span>Familie &amp; Logins</span>
       </button>
     </nav>
   </div>
